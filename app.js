@@ -34,6 +34,7 @@ const diabetesSummaryPromises = { state: null, county: null };
 const sviSummaryRows = { state: new Map(), county: new Map() };
 let sviCountyRecordsPromise = null;
 let sviTractOverridesPromise = null;
+let sviTractsLoaded = false;
 let sviCountyRecords = null;
 let shortageDataPromise = null;
 let shortageCountyRecords = new Map();
@@ -61,7 +62,7 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 
 const tractLines = L.geoJSON(null, {
   interactive: true,
-  style: { color: "#62716b", weight: 0.45, opacity: 0.65, fillOpacity: 0 },
+  style: { color: "#34473f", weight: 0.8, opacity: 0.88, fillOpacity: 0 },
   onEachFeature: (feature, layer) => {
     bindAreaNameTooltip(feature, layer, "tract");
     layer.on("click", () => showTractPopup(feature, layer));
@@ -73,28 +74,28 @@ const diabetesStatePolygons = L.geoJSON(null, {
   style: (feature) => summaryColorStyle("state", feature),
   onEachFeature: (feature, layer) => {
     bindAreaNameTooltip(feature, layer, "state");
-    layer.on("click", () => showDiabetesSummaryPopup("state", feature, layer));
+    layer.on("click", () => showAreaSummaryPopup("state", feature, layer));
   }
 });
 const diabetesCountyPolygons = L.geoJSON(null, {
   style: (feature) => summaryColorStyle("county", feature),
   onEachFeature: (feature, layer) => {
     bindAreaNameTooltip(feature, layer, "county");
-    layer.on("click", () => showDiabetesSummaryPopup("county", feature, layer));
+    layer.on("click", () => showAreaSummaryPopup("county", feature, layer));
   }
 });
 const sviStatePolygons = L.geoJSON(null, {
   style: (feature) => sviSummaryColorStyle("state", feature),
   onEachFeature: (feature, layer) => {
     bindAreaNameTooltip(feature, layer, "state");
-    layer.on("click", () => showSviSummaryPopup("state", feature, layer));
+    layer.on("click", () => showAreaSummaryPopup("state", feature, layer));
   }
 });
 const sviCountyPolygons = L.geoJSON(null, {
   style: (feature) => sviSummaryColorStyle("county", feature),
   onEachFeature: (feature, layer) => {
     bindAreaNameTooltip(feature, layer, "county");
-    layer.on("click", () => showSviSummaryPopup("county", feature, layer));
+    layer.on("click", () => showAreaSummaryPopup("county", feature, layer));
   }
 });
 const hrsaPoints = L.geoJSON(null, {
@@ -545,7 +546,7 @@ function parseDiabetesSummaryCsv(text, level) {
 
 function summaryAreaKey(level, properties) {
   if (level === "state") return String(properties.STUSAB || "").trim().toUpperCase();
-  const geoid = String(properties.GEOID || "").trim().replace(/\D/g, "");
+  const geoid = String(properties.GEOID || properties.STCNTY || properties.FIPS || "").trim().replace(/\D/g, "");
   return geoid ? geoid.padStart(5, "0") : "";
 }
 
@@ -747,6 +748,7 @@ async function loadSviTractOverrides() {
 }
 
 async function loadSvi(bounds, signal) {
+  sviTractsLoaded = false;
   const params = arcgisBboxParams(bounds, "FIPS,RPL_THEMES,STATE,COUNTY,LOCATION", false);
   setLayerStatus("svi", "CDC/ATSDR SVI · querying visible tracts…");
   const [data, overrides] = await Promise.all([
@@ -768,6 +770,7 @@ async function loadSvi(bounds, signal) {
     else result.delete(geoid);
   }
   dataByTract.svi = result;
+  sviTractsLoaded = true;
   setLayerStatus("svi", `CDC/ATSDR SVI 2022 · ${tractFormatter.format(result.size)} tracts · workbook overrides`);
   redrawTracts();
 }
@@ -1058,13 +1061,13 @@ function summaryColorStyle(level, feature) {
   const record = diabetesSummaryRows[level].get(key);
   if (!record) return { fillOpacity: 0, weight: 0 };
   if (record.prevalence === null) {
-    return { color: "#c5a17e", weight: 0.6, fillColor: missingDiabetesPattern, fillOpacity: 1 };
+    return { color: "#34473f", weight: level === "state" ? 1.2 : 1.05, opacity: 0.88, fillColor: missingDiabetesPattern, fillOpacity: 1 };
   }
   const svi = sviSummaryRows[level].get(key);
   const color = checked.svi && svi
     ? combinedHealthColor(record.prevalence, diabetesMaximums[level], svi.value)
     : scaleHealthColor(record.prevalence, diabetesMaximums[level], DIABETES_COLOR_LOW, DIABETES_COLOR_HIGH);
-  return { color: "#ffffff", weight: level === "state" ? 0.9 : 0.55, fillColor: color, fillOpacity: 0.64 };
+  return { color: "#34473f", weight: level === "state" ? 1.2 : 1.05, opacity: 0.88, fillColor: color, fillOpacity: 0.64 };
 }
 
 function sviSummaryColorStyle(level, feature) {
@@ -1076,7 +1079,7 @@ function sviSummaryColorStyle(level, feature) {
     return { fillOpacity: 0, weight: 0 };
   }
   const color = scaleHealthColor(record.value, 1, SVI_COLOR_LOW, SVI_COLOR_HIGH);
-  return { color: "#ffffff", weight: level === "state" ? 0.9 : 0.55, fillColor: color, fillOpacity: 0.56 };
+  return { color: "#34473f", weight: level === "state" ? 1.2 : 1.05, opacity: 0.88, fillColor: color, fillOpacity: 0.56 };
 }
 
 function refreshDiabetesSummaryColors(level) {
@@ -1113,51 +1116,55 @@ function hexChannels(color) {
   return color.match(/[0-9a-f]{2}/gi).map((channel) => parseInt(channel, 16));
 }
 
-function showSviSummaryPopup(level, feature, layer) {
+function showAreaSummaryPopup(level, feature, layer) {
   const properties = feature.properties || {};
-  const record = sviSummaryRows[level].get(summaryAreaKey(level, properties));
-  if (!record) return;
-  const title = properties.NAME || (level === "state" ? record.state : `${record.county}, ${record.state}`);
-  const lines = [
-    `<div class="popup-title">${escapeHTML(title || (level === "state" ? "State SVI summary" : "County SVI summary"))}</div>`,
-    `<div><span class="popup-label">${level === "state" ? "Unweighted average county SVI:" : "Overall SVI percentile:"}</span> ${record.value.toFixed(4)}</div>`
-  ];
-  if (level === "state") {
-    lines.push(`<div><span class="popup-label">Counties with scores:</span> ${tractFormatter.format(record.count)}</div>`);
-    if (record.populationWeightedValue !== null) {
-      lines.push(`<div><span class="popup-label">Population-weighted mean county score:</span> ${record.populationWeightedValue.toFixed(4)}</div>`);
+  const key = summaryAreaKey(level, properties);
+  const diabetes = checked.diabetes ? diabetesSummaryRows[level].get(key) : null;
+  const svi = checked.svi ? sviSummaryRows[level].get(key) : null;
+  const title = properties.NAME || (level === "state"
+    ? diabetes && diabetes.State || svi && svi.state
+    : diabetes && `${diabetes.County}, ${diabetes.State}` || svi && `${svi.county}, ${svi.state}`);
+  const lines = [`<div class="popup-title">${escapeHTML(title || (level === "state" ? "State summary" : "County summary"))}</div>`];
+  if (checked.diabetes) {
+    lines.push(`<div class="popup-section-title">Diabetes burden</div>`);
+    if (diabetes) {
+      lines.push(`<div><span class="popup-label">Adult diabetes prevalence (weighted):</span> ${diabetes.prevalence === null ? "Not reported" : `${diabetes.prevalence.toFixed(2)}%`}</div>`);
+      const population = numericValue(diabetes.Total_Population);
+      const adults = numericValue(diabetes.Adult_Population_18plus);
+      const estimatedAdults = numericValue(diabetes.Est_Adults_With_Diabetes);
+      const tractsWithData = numericValue(diabetes.Tracts_With_Data);
+      const tractCount = numericValue(diabetes.Num_Tracts);
+      const maximumTract = numericValue(diabetes.Max_Tract_Prevalence_Pct);
+      if (population !== null) lines.push(`<div><span class="popup-label">Total population:</span> ${tractFormatter.format(population)}</div>`);
+      if (adults !== null) lines.push(`<div><span class="popup-label">Adults (18+):</span> ${tractFormatter.format(adults)}</div>`);
+      if (estimatedAdults !== null) lines.push(`<div><span class="popup-label">Estimated adults with diabetes:</span> ${tractFormatter.format(estimatedAdults)}</div>`);
+      if (tractsWithData !== null && tractCount !== null) {
+        lines.push(`<div><span class="popup-label">Tracts with data:</span> ${tractFormatter.format(tractsWithData)} of ${tractFormatter.format(tractCount)}</div>`);
+      }
+      if (maximumTract !== null) lines.push(`<div><span class="popup-label">Highest tract estimate:</span> ${maximumTract.toFixed(1)}%</div>`);
+      lines.push(`<div class="popup-note">Derived from tract estimates, weighted by adult population; not an official CDC PLACES ${level} estimate.</div>`);
+    } else {
+      lines.push(`<div>Diabetes summary is not available for this area.</div>`);
     }
-    lines.push(`<div class="popup-note">Derived from CDC/ATSDR 2022 county percentiles. The unweighted county mean is not an official state SVI score.</div>`);
-  } else {
-    if (record.population !== null) lines.push(`<div><span class="popup-label">Population:</span> ${tractFormatter.format(record.population)}</div>`);
-    lines.push(`<div class="popup-note">CDC/ATSDR 2022 SVI · ACS 2018–2022.</div>`);
   }
-  layer.bindPopup(lines.join("")).openPopup();
-}
-
-function showDiabetesSummaryPopup(level, feature, layer) {
-  const properties = feature.properties || {};
-  const record = diabetesSummaryRows[level].get(summaryAreaKey(level, properties));
-  if (!record) return;
-  const title = properties.NAME || (level === "state" ? record.State : `${record.County}, ${record.State}`);
-  const lines = [
-    `<div class="popup-title">${escapeHTML(title || (level === "state" ? "State summary" : "County summary"))}</div>`,
-    `<div><span class="popup-label">Adult diabetes prevalence (weighted):</span> ${record.prevalence === null ? "Not reported" : `${record.prevalence.toFixed(2)}%`}</div>`
-  ];
-  const population = numericValue(record.Total_Population);
-  const adults = numericValue(record.Adult_Population_18plus);
-  const estimatedAdults = numericValue(record.Est_Adults_With_Diabetes);
-  const tractsWithData = numericValue(record.Tracts_With_Data);
-  const tractCount = numericValue(record.Num_Tracts);
-  const maximumTract = numericValue(record.Max_Tract_Prevalence_Pct);
-  if (population !== null) lines.push(`<div><span class="popup-label">Total population:</span> ${tractFormatter.format(population)}</div>`);
-  if (adults !== null) lines.push(`<div><span class="popup-label">Adults (18+):</span> ${tractFormatter.format(adults)}</div>`);
-  if (estimatedAdults !== null) lines.push(`<div><span class="popup-label">Estimated adults with diabetes:</span> ${tractFormatter.format(estimatedAdults)}</div>`);
-  if (tractsWithData !== null && tractCount !== null) {
-    lines.push(`<div><span class="popup-label">Tracts with data:</span> ${tractFormatter.format(tractsWithData)} of ${tractFormatter.format(tractCount)}</div>`);
+  if (checked.svi) {
+    lines.push(`<div class="popup-section-title">Social vulnerability (SVI)</div>`);
+    if (svi) {
+      lines.push(`<div><span class="popup-label">${level === "state" ? "Unweighted average county SVI:" : "Overall SVI percentile:"}</span> ${svi.value.toFixed(4)}</div>`);
+      if (level === "state") {
+        lines.push(`<div><span class="popup-label">Counties with scores:</span> ${tractFormatter.format(svi.count)}</div>`);
+        if (svi.populationWeightedValue !== null) {
+          lines.push(`<div><span class="popup-label">Population-weighted mean county score:</span> ${svi.populationWeightedValue.toFixed(4)}</div>`);
+        }
+        lines.push(`<div class="popup-note">CDC/ATSDR 2022 county percentiles. The unweighted county mean is not an official state SVI score.</div>`);
+      } else {
+        if (svi.population !== null) lines.push(`<div><span class="popup-label">Population:</span> ${tractFormatter.format(svi.population)}</div>`);
+        lines.push(`<div class="popup-note">CDC/ATSDR 2022 SVI · ACS 2018–2022.</div>`);
+      }
+    } else {
+      lines.push(`<div>SVI summary is not available for this area.</div>`);
+    }
   }
-  if (maximumTract !== null) lines.push(`<div><span class="popup-label">Highest tract estimate:</span> ${maximumTract.toFixed(1)}%</div>`);
-  lines.push(`<div class="popup-note">Derived from tract estimates, weighted by adult population; not an official CDC PLACES ${level} estimate.</div>`);
   layer.bindPopup(lines.join("")).openPopup();
 }
 
@@ -1196,28 +1203,36 @@ function showTractPopup(feature, layer) {
     `<div class="popup-title">${escapeHTML(props.NAME || "Census tract")}</div>`,
     `<div><span class="popup-label">Tract GEOID:</span> ${escapeHTML(geoid || "Not available")}</div>`
   ];
-  const diabetes = lookupTractValue("diabetes", geoid);
-  if (diabetes) {
-    const record = diabetes.record || {};
-    const low = numericValue(record.Diabetes_95CI_Low);
-    const high = numericValue(record.Diabetes_95CI_High);
-    const interval = low !== null && high !== null
-      ? ` <span class="popup-label">95% CI ${low.toFixed(1)}–${high.toFixed(1)}%</span>`
-      : diabetes.interval ? ` <span class="popup-label">95% CI ${escapeHTML(diabetes.interval)}</span>` : "";
-    lines.push(`<div><span class="popup-label">Diabetes prevalence:</span> ${diabetes.value.toFixed(1)}%${interval}${diabetes.custom ? " · uploaded" : ""}</div>`);
-    if (record.State || record.County) lines.push(`<div><span class="popup-label">Area:</span> ${escapeHTML([record.County, record.State].filter(Boolean).join(", "))}</div>`);
-    if (numericValue(record.Total_Population) !== null) lines.push(`<div><span class="popup-label">Total population:</span> ${tractFormatter.format(Number(record.Total_Population))}</div>`);
-    if (numericValue(record.Adult_Population_18plus) !== null) lines.push(`<div><span class="popup-label">Adult population (18+):</span> ${tractFormatter.format(Number(record.Adult_Population_18plus))}</div>`);
-    if (numericValue(record.Est_Adults_With_Diabetes) !== null) lines.push(`<div><span class="popup-label">Estimated adults with diabetes:</span> ${tractFormatter.format(Number(record.Est_Adults_With_Diabetes))}</div>`);
-    const uninsured = numericValue(record["No_Health_Insurance_Pct_(ACCESS2)"]);
-    if (uninsured !== null) lines.push(`<div><span class="popup-label">No health insurance (ACCESS2):</span> ${uninsured.toFixed(1)}%</div>`);
-  } else if (diabetesRowsByTract.has(geoid)) {
-    lines.push(`<div><span class="popup-label">Diabetes prevalence:</span> Not reported in the supplied CSV</div>`);
-  } else if (checked.diabetes) {
-    lines.push(`<div><span class="popup-label">Diabetes prevalence:</span> No matching tract GEOID in the supplied CSV</div>`);
+  if (checked.diabetes) {
+    const diabetes = lookupTractValue("diabetes", geoid);
+    if (diabetes) {
+      const record = diabetes.record || {};
+      const low = numericValue(record.Diabetes_95CI_Low);
+      const high = numericValue(record.Diabetes_95CI_High);
+      const interval = low !== null && high !== null
+        ? ` <span class="popup-label">95% CI ${low.toFixed(1)}–${high.toFixed(1)}%</span>`
+        : diabetes.interval ? ` <span class="popup-label">95% CI ${escapeHTML(diabetes.interval)}</span>` : "";
+      lines.push(`<div><span class="popup-label">Diabetes prevalence:</span> ${diabetes.value.toFixed(1)}%${interval}${diabetes.custom ? " · uploaded" : ""}</div>`);
+      if (record.State || record.County) lines.push(`<div><span class="popup-label">Area:</span> ${escapeHTML([record.County, record.State].filter(Boolean).join(", "))}</div>`);
+      if (numericValue(record.Total_Population) !== null) lines.push(`<div><span class="popup-label">Total population:</span> ${tractFormatter.format(Number(record.Total_Population))}</div>`);
+      if (numericValue(record.Adult_Population_18plus) !== null) lines.push(`<div><span class="popup-label">Adult population (18+):</span> ${tractFormatter.format(Number(record.Adult_Population_18plus))}</div>`);
+      if (numericValue(record.Est_Adults_With_Diabetes) !== null) lines.push(`<div><span class="popup-label">Estimated adults with diabetes:</span> ${tractFormatter.format(Number(record.Est_Adults_With_Diabetes))}</div>`);
+      const uninsured = numericValue(record["No_Health_Insurance_Pct_(ACCESS2)"]);
+      if (uninsured !== null) lines.push(`<div><span class="popup-label">No health insurance (ACCESS2):</span> ${uninsured.toFixed(1)}%</div>`);
+    } else if (diabetesRowsByTract.has(geoid)) {
+      lines.push(`<div><span class="popup-label">Diabetes prevalence:</span> Not reported in the supplied CSV</div>`);
+    } else {
+      lines.push(`<div><span class="popup-label">Diabetes prevalence:</span> No matching tract GEOID in the supplied CSV</div>`);
+    }
   }
-  const svi = lookupTractValue("svi", geoid);
-  if (svi) lines.push(`<div><span class="popup-label">Overall SVI percentile:</span> ${svi.value.toFixed(3)}${svi.custom ? " · uploaded" : ""}</div>`);
+  if (checked.svi) {
+    const svi = lookupTractValue("svi", geoid);
+    if (svi) {
+      lines.push(`<div><span class="popup-label">Overall SVI percentile:</span> ${svi.value.toFixed(3)}${svi.custom ? " · uploaded" : ""}</div>`);
+    } else {
+      lines.push(`<div><span class="popup-label">Overall SVI percentile:</span> ${sviTractsLoaded ? "Not reported for this tract" : "Data is still loading or unavailable"}</div>`);
+    }
+  }
   const shortage = shortageTractRecords.get(geoid);
   if (shortage) {
     if (isDesignated(shortage.Primary_Care_HPSA)) {
