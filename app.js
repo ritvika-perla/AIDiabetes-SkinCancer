@@ -11,6 +11,7 @@ const SOURCES = {
   sviTractCsv: "data/SVI_Tracts.csv",
   shortageCountyCsv: "data/HRSA_Shortage_Counties.csv",
   shortageTractCsv: "data/HRSA_Shortage_Tracts.csv",
+  eyeCareCsv: "data/EyeCare_Practice_Locations.csv",
   sviCounty: "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/CDC_SVI_2022_(Archive)/FeatureServer/1/query",
   svi: "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/CDC_SVI_2022_(Archive)/FeatureServer/2/query",
   hrsa: "https://gisportal.hrsa.gov/server/rest/services/HealthCareFacilities/HealthCareFacilities/MapServer/18/query"
@@ -37,6 +38,7 @@ let sviCountyRecords = null;
 let shortageDataPromise = null;
 let shortageCountyRecords = new Map();
 let shortageTractRecords = new Map();
+let eyeCareLocationsPromise = null;
 let visibleTracts = null;
 let currentRequest = null;
 let refreshSequence = 0;
@@ -44,6 +46,12 @@ let diabetesCsvPromise = null;
 
 const map = L.map("map", { zoomControl: true, minZoom: 3, preferCanvas: true }).setView([38.4, -97.3], 4);
 const missingDiabetesPattern = createMissingDataPattern();
+const hrsaMarkerIcon = L.divIcon({
+  className: "hrsa-marker-icon",
+  html: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 11 11H1Z" fill="#397fbb" stroke="#fff" stroke-width="1"/></svg>',
+  iconSize: [12, 12],
+  iconAnchor: [6, 6]
+});
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: ""
@@ -88,11 +96,11 @@ const sviCountyPolygons = L.geoJSON(null, {
   }
 });
 const hrsaPoints = L.geoJSON(null, {
-  pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: "#397fbb", fillOpacity: 0.95 }),
+  pointToLayer: (_feature, latlng) => L.marker(latlng, { icon: hrsaMarkerIcon }),
   onEachFeature: (feature, layer) => layer.bindPopup(pointPopup(feature.properties, "HRSA health center"))
 });
 const eyePoints = L.geoJSON(null, {
-  pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: "#df8049", fillOpacity: 0.95 }),
+  pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: "#198754", fillOpacity: 0.95 }),
   onEachFeature: (feature, layer) => layer.bindPopup(pointPopup(feature.properties, "Eye-care location"))
 });
 const shortagePolygons = L.geoJSON(null, {
@@ -270,6 +278,7 @@ function refreshVisibleData() {
     sviPolygons.clearLayers();
     hrsaPoints.clearLayers();
     eyePoints.clearLayers();
+    setLayerStatus("eye", checked.eye ? `Eye-care locations load at zoom ${TRACT_MIN_ZOOM}+` : "CMS Doctors & Clinicians workbook");
     shortagePolygons.clearLayers();
     if (overviewLevel !== "state") sviStatePolygons.clearLayers();
     if (overviewLevel !== "county") sviCountyPolygons.clearLayers();
@@ -344,6 +353,7 @@ async function loadVisibleData(bounds, requestId, signal) {
   if (checked.diabetes) jobs.push(loadDiabetes());
   if (checked.svi) jobs.push(loadSvi(bounds, signal));
   if (checked.hrsa) jobs.push(loadHrsa(bounds, signal));
+  if (checked.eye) jobs.push(loadEyeCare(bounds, signal));
   if (checked.shortage) jobs.push(loadShortage(bounds, signal));
   const results = await Promise.allSettled(jobs);
   if (requestId !== refreshSequence) return;
@@ -742,7 +752,7 @@ async function loadSvi(bounds, signal) {
 }
 
 async function loadHrsa(bounds, signal) {
-  const params = arcgisBboxParams(bounds, "SITE_NM,SITE_ADDRESS,SITE_CITY,SITE_STATE_ABBR,SITE_ZIP_CD,SITE_PHONE_NUM,SITE_URL,HCC_OPER_DESC,HRSA_GRANT_PROG_DESC", true);
+  const params = arcgisBboxParams(bounds, "*", true);
   params.resultRecordCount = "10000";
   setLayerStatus("hrsa", "Querying visible HRSA sites…");
   const data = await fetchJson(`${SOURCES.hrsa}?${new URLSearchParams(params)}`, signal);
@@ -752,6 +762,67 @@ async function loadHrsa(bounds, signal) {
   hrsaPoints.clearLayers();
   hrsaPoints.addData(data);
   setLayerStatus("hrsa", `HRSA service · ${tractFormatter.format(data.features.length)} visible sites`);
+}
+
+async function loadEyeCare(bounds, signal) {
+  setLayerStatus("eye", "Loading CMS eye-care locations…");
+  if (!eyeCareLocationsPromise) {
+    eyeCareLocationsPromise = fetch(SOURCES.eyeCareCsv)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Eye-care locations CSV returned HTTP ${response.status}.`);
+        return response.text();
+      })
+      .then(parseEyeCareCsv)
+      .catch((error) => {
+        eyeCareLocationsPromise = null;
+        throw error;
+      });
+  }
+  const locations = await eyeCareLocationsPromise;
+  if (signal.aborted) return;
+  const features = locations.features.filter((feature) => {
+    const [longitude, latitude] = feature.geometry.coordinates;
+    return latitude >= bounds.south && latitude <= bounds.north && longitude >= bounds.west && longitude <= bounds.east;
+  });
+  eyePoints.clearLayers();
+  eyePoints.addData({ type: "FeatureCollection", features });
+  const approximateCount = features.filter((feature) => /zip|centroid/i.test(feature.properties.Coordinate_Method || "")).length;
+  const approximateNote = approximateCount ? ` · ${tractFormatter.format(approximateCount)} ZIP-centroid locations approximate` : "";
+  const unmappedNote = locations.unmapped ? ` · ${tractFormatter.format(locations.unmapped)} workbook rows lack coordinates` : "";
+  setLayerStatus("eye", `CMS workbook · ${tractFormatter.format(features.length)} visible locations${approximateNote}${unmappedNote}`);
+}
+
+function parseEyeCareCsv(text) {
+  const rows = parseCsv(text);
+  if (rows.length < 2) throw new Error("Eye-care locations CSV needs a header and data rows.");
+  const headers = rows[0].map((header) => header.trim().replace(/^\uFEFF/, ""));
+  for (const required of ["Location_ID", "Latitude", "Longitude", "Facility_Name"]) {
+    if (!headers.includes(required)) throw new Error(`Eye-care locations CSV is missing ${required}.`);
+  }
+  const ids = new Set();
+  const features = [];
+  let unmapped = 0;
+  for (const row of rows.slice(1).filter((entry) => entry.some((value) => value.trim()))) {
+    const properties = Object.fromEntries(headers.map((header, index) => [header, (row[index] || "").trim()]));
+    const id = properties.Location_ID;
+    if (!id) throw new Error("Eye-care locations CSV contains a blank Location_ID.");
+    if (ids.has(id)) throw new Error(`Eye-care locations CSV contains duplicate Location_ID ${id}.`);
+    ids.add(id);
+    const latitude = numericValue(properties.Latitude);
+    const longitude = numericValue(properties.Longitude);
+    if (latitude === null || longitude === null || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      unmapped++;
+      continue;
+    }
+    features.push({
+      type: "Feature",
+      id,
+      properties,
+      geometry: { type: "Point", coordinates: [longitude, latitude] }
+    });
+  }
+  if (!ids.size) throw new Error("Eye-care locations CSV contains no usable practice locations.");
+  return { features, unmapped, rowCount: ids.size };
 }
 
 async function loadShortage(bounds, signal) {
@@ -1142,15 +1213,43 @@ function showTractPopup(feature, layer) {
 
 function pointPopup(properties, defaultTitle) {
   const fields = properties || {};
-  const preferred = ["SITE_NM", "NAME", "name", "Clinic", "clinic", "Facility", "facility", "HpsNM", "HPSA Name"];
+  const preferred = ["Facility_Name", "SITE_NM", "NAME", "name", "Clinic", "clinic", "Facility", "facility", "HpsNM", "HPSA Name"];
   const titleField = preferred.find((key) => fields[key] !== undefined && String(fields[key]).trim());
   const title = titleField ? fields[titleField] : defaultTitle;
-  const rows = Object.entries(fields).filter(([key, value]) => value !== null && value !== undefined && String(value).trim() && !key.startsWith("_")).slice(0, 8);
+  const labels = {
+    Facility_Name: "Practice location",
+    Location_ID: "Location ID",
+    Address: "Street address",
+    City: "City",
+    State: "State",
+    ZIP: "ZIP code",
+    Latitude: "Latitude",
+    Longitude: "Longitude",
+    Ophthalmologists: "Ophthalmologists",
+    Optometrists: "Optometrists",
+    Total_Eye_Care_Providers: "Total eye-care providers",
+    Facility_Category: "Facility category",
+    Coordinate_Method: "Coordinate method",
+    Diabetic_Eye_Screening_Offered: "Diabetic eye screening offered",
+    AI_Screening_Offered: "AI screening offered",
+    Data_Year: "Source and retrieval date",
+    Source_Link: "Source dataset",
+    SITE_NM: "Center",
+    SITE_ADDRESS: "Street address",
+    SITE_CITY: "City",
+    SITE_STATE_ABBR: "State",
+    SITE_ZIP_CD: "ZIP code",
+    SITE_PHONE_NUM: "Phone",
+    SITE_URL: "Website",
+    HCC_OPER_DESC: "Operating status",
+    HRSA_GRANT_PROG_DESC: "HRSA program"
+  };
+  const rows = Object.entries(fields).filter(([key, value]) => key !== titleField && value !== null && value !== undefined && String(value).trim() && !key.startsWith("_"));
   const content = rows.map(([key, value]) => {
     const formattedValue = /DT$/i.test(key) && Number.isFinite(Number(value)) && Number(value) > 10000000000
       ? new Date(Number(value)).toISOString().slice(0, 10)
       : value;
-    return `<div><span class="popup-label">${escapeHTML(key)}:</span> ${escapeHTML(formattedValue)}</div>`;
+    return `<div><span class="popup-label">${escapeHTML(labels[key] || key)}:</span> ${escapeHTML(formattedValue)}</div>`;
   }).join("");
   return `<div class="popup-title">${escapeHTML(title)}</div>${content}`;
 }
@@ -1303,9 +1402,10 @@ function redrawCustomPolygons(key) {
   const imported = custom[key];
   if (!checked[key] || !imported) return;
   if (imported.kind === "points") {
-    const color = key === "eye" ? "#df8049" : "#1d917c";
     const layer = L.geoJSON(imported.features, {
-      pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: color, fillOpacity: 0.95 }),
+      pointToLayer: (_feature, latlng) => key === "hrsa"
+        ? L.marker(latlng, { icon: hrsaMarkerIcon })
+        : L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: "#198754", fillOpacity: 0.95 }),
       onEachFeature: (feature, child) => child.bindPopup(pointPopup(feature.properties, key === "eye" ? "Eye-care location" : "Uploaded HRSA location"))
     });
     group.addLayer(layer);

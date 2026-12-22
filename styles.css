@@ -74,7 +74,7 @@ a { color: #167766; }
 .diabetes-symbol { color: #d27b32; }
 .svi-symbol { color: #705bc4; }
 .hrsa-symbol { color: #397fbb; }
-.eye-symbol { color: #df8049; }
+.eye-symbol { color: #198754; }
 .shortage-symbol { color: #bc5265; }
 .layer-description { margin: 8px 0 7px 40px; color: #71807a; font-size: 10px; line-height: 1.45; }
 .source-row { display: flex; align-items: center; gap: 7px; margin-left: 40px; color: #77847e; font-size: 9px; }
@@ -123,8 +123,18 @@ a { color: #167766; }
 }
 .legend-range { color: #78857f; font-size: 8px; }
 .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
-.hrsa-dot { background: #4386bd; }
-.eye-dot { background: #df8049; }
+.hrsa-dot {
+  width: 0;
+  height: 0;
+  border: 0;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid #397fbb;
+  border-left: 5px solid transparent;
+  border-radius: 0;
+}
+.eye-dot { background: #198754; }
+.hrsa-marker-icon { border: 0; background: transparent; box-shadow: none; }
+.hrsa-marker-icon svg { display: block; width: 12px; height: 12px; }
 .attribution { color: #99a39e; font-size: 8px; }
 .attribution a { color: #76857d; text-decoration: none; }
 .attribution a:hover { text-decoration: underline; }
