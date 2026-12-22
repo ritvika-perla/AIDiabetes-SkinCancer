@@ -111,9 +111,10 @@ a { color: #167766; }
 .legend-label { color: #8a9691; font-size: 8px; font-weight: 700; letter-spacing: .9px; }
 .legend-item { display: inline-flex; align-items: center; gap: 5px; color: #68766f; font-size: 9px; }
 .legend-swatch { display: inline-block; width: 13px; height: 10px; border: 1px solid #d9e0db; border-radius: 2px; }
-.diabetes-swatch { background: linear-gradient(90deg, #ffffff, #b42318); }
-.svi-swatch { background: linear-gradient(90deg, #e3ebf8, #174ea6); }
-.combined-swatch { background: linear-gradient(90deg, #b42318 0%, #174ea6 50%, #381f34 100%); }
+.diabetes-swatch { background: linear-gradient(90deg, #ffffff, #c2410c); }
+.svi-swatch { background: linear-gradient(90deg, #eff6ff, #1d4ed8); }
+.combined-swatch { background: linear-gradient(90deg, #ddd6fe, #3b0764); }
+.high-need-swatch { background: #3b0764; }
 .shortage-swatch { background: #b42338; }
 .muap-swatch { background: #593a9f; }
 .shortage-both-swatch { background: #562b73; }

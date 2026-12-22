@@ -31,7 +31,7 @@
           <h2>MAP LAYERS</h2>
           <span class="layer-count">05</span>
         </div>
-        <p class="section-hint">Diabetes and SVI change from states to counties to tracts as you zoom in.</p>
+        <p class="section-hint">Diabetes and SVI change from states to counties to tracts as you zoom in. Deep violet marks areas high in both; HRSA shows official shortage designations.</p>
 
         <section class="layer-card" data-layer="diabetes">
           <div class="layer-row">
@@ -157,10 +157,11 @@
         <div class="map-footer">
           <div class="legend" id="legend">
             <span class="legend-label">LAYER KEY</span>
-            <span class="legend-item"><i class="legend-swatch diabetes-swatch"></i> Diabetes <span id="diabetes-scale-level">state-level</span> scale: white 0% → deep red <span class="legend-range" id="diabetes-range">data max</span></span>
+            <span class="legend-item"><i class="legend-swatch diabetes-swatch"></i> Diabetes <span id="diabetes-scale-level">state-level</span> scale: white 0% → deep orange <span class="legend-range" id="diabetes-range">data max</span></span>
             <span class="legend-item"><i class="legend-swatch missing-swatch"></i> Diabetes data missing · soft hatch</span>
-            <span class="legend-item"><i class="legend-swatch svi-swatch"></i> SVI · 0–1</span>
+            <span class="legend-item"><i class="legend-swatch svi-swatch"></i> SVI · 0–1 · blue scale</span>
             <span class="legend-item"><i class="legend-swatch combined-swatch"></i> Diabetes + SVI overlap · violet</span>
+            <span class="legend-item"><i class="legend-swatch high-need-swatch"></i> Both high relative to scales · highest combined burden</span>
             <span class="legend-item"><i class="legend-dot hrsa-dot"></i> HRSA center</span>
             <span class="legend-item"><i class="legend-dot eye-dot"></i> Eye-care location</span>
             <span class="legend-item"><i class="legend-swatch shortage-swatch"></i> Primary-care HPSA</span>

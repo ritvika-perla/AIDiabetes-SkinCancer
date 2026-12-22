@@ -19,9 +19,11 @@ const SOURCES = {
 const COUNTY_MIN_ZOOM = 5;
 const TRACT_MIN_ZOOM = 7;
 const DIABETES_COLOR_LOW = "#ffffff";
-const DIABETES_COLOR_HIGH = "#b42318";
-const SVI_COLOR_LOW = "#e3ebf8";
-const SVI_COLOR_HIGH = "#174ea6";
+const DIABETES_COLOR_HIGH = "#c2410c";
+const SVI_COLOR_LOW = "#eff6ff";
+const SVI_COLOR_HIGH = "#1d4ed8";
+const OVERLAP_COLOR_LOW = "#ddd6fe";
+const OVERLAP_COLOR_HIGH = "#3b0764";
 const layerKeys = ["diabetes", "svi", "hrsa", "eye", "shortage"];
 const checked = Object.fromEntries(layerKeys.map((key) => [key, document.getElementById(`toggle-${key}`).checked]));
 const dataByTract = { diabetes: new Map(), svi: new Map() };
@@ -1047,7 +1049,7 @@ function tractColorStyle(key, feature) {
     const svi = lookupTractValue("svi", geoid);
     if (svi) {
       const color = combinedHealthColor(record.value, diabetesMaximums.tract, svi.value);
-      return { color, weight: 0, fillColor: color, fillOpacity: 0.68 };
+      return { color, weight: 0, fillColor: color, fillOpacity: 0.8 };
     }
   }
   const color = key === "diabetes"
@@ -1064,10 +1066,11 @@ function summaryColorStyle(level, feature) {
     return { color: "#34473f", weight: level === "state" ? 1.2 : 1.05, opacity: 0.88, fillColor: missingDiabetesPattern, fillOpacity: 1 };
   }
   const svi = sviSummaryRows[level].get(key);
-  const color = checked.svi && svi
+  const hasOverlap = checked.svi && svi;
+  const color = hasOverlap
     ? combinedHealthColor(record.prevalence, diabetesMaximums[level], svi.value)
     : scaleHealthColor(record.prevalence, diabetesMaximums[level], DIABETES_COLOR_LOW, DIABETES_COLOR_HIGH);
-  return { color: "#34473f", weight: level === "state" ? 1.2 : 1.05, opacity: 0.88, fillColor: color, fillOpacity: 0.64 };
+  return { color: "#34473f", weight: level === "state" ? 1.2 : 1.05, opacity: 0.88, fillColor: color, fillOpacity: hasOverlap ? 0.8 : 0.64 };
 }
 
 function sviSummaryColorStyle(level, feature) {
@@ -1092,28 +1095,13 @@ function refreshDiabetesSummaryColors(level) {
 function combinedHealthColor(diabetesValue, diabetesMax, sviValue) {
   const diabetesIntensity = Math.pow(Math.max(0, Math.min(1, diabetesValue / diabetesMax)), 0.78);
   const sviIntensity = Math.pow(Math.max(0, Math.min(1, sviValue)), 0.78);
-  const overlap = Math.min(diabetesIntensity, sviIntensity);
-  const diabetesColor = scaleHealthColor(diabetesValue, diabetesMax, DIABETES_COLOR_LOW, DIABETES_COLOR_HIGH);
-  const sviColor = scaleHealthColor(sviValue, 1, SVI_COLOR_LOW, SVI_COLOR_HIGH);
-  const mixed = blendHexColors(diabetesColor, sviColor, 0.5);
-  const darkened = `#${hexChannels(mixed).map((channel) => Math.round(channel * (1 - 0.45 * overlap)).toString(16).padStart(2, "0")).join("")}`;
-  return blendHexColors(diabetesIntensity >= sviIntensity ? diabetesColor : sviColor, darkened, overlap);
+  const combinedIntensity = Math.sqrt(diabetesIntensity * sviIntensity);
+  return scaleHealthColor(combinedIntensity, 1, OVERLAP_COLOR_LOW, OVERLAP_COLOR_HIGH);
 }
 
 function scaleHealthColor(value, maximum, low, high) {
   const intensity = Math.max(0, Math.min(1, value / maximum));
   return scaleColor(Math.pow(intensity, 0.78), 1, low, high);
-}
-
-function blendHexColors(first, second, amount) {
-  const a = hexChannels(first);
-  const b = hexChannels(second);
-  const channels = a.map((channel, index) => Math.round(channel + (b[index] - channel) * amount));
-  return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
-}
-
-function hexChannels(color) {
-  return color.match(/[0-9a-f]{2}/gi).map((channel) => parseInt(channel, 16));
 }
 
 function showAreaSummaryPopup(level, feature, layer) {
