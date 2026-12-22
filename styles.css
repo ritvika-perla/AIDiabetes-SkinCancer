@@ -158,7 +158,16 @@ a { color: #167766; }
 .leaflet-tooltip.area-name-tooltip-state { font-size: 10px; }
 .leaflet-tooltip.area-name-tooltip-tract { font-size: 8px; }
 .leaflet-popup-content-wrapper { border-radius: 8px; }
-.leaflet-popup-content { min-width: 180px; margin: 12px 14px; font-size: 11px; line-height: 1.55; }
+.leaflet-popup-content {
+  min-width: 180px;
+  max-height: min(50vh, 320px);
+  margin: 12px 14px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  font-size: 11px;
+  line-height: 1.55;
+}
 .popup-title { margin-bottom: 5px; color: #263c35; font-size: 12px; font-weight: 700; }
 .popup-label { color: #78857f; }
 .popup-note { margin-top: 6px; color: #87918c; font-size: 9px; }

@@ -97,11 +97,11 @@ const sviCountyPolygons = L.geoJSON(null, {
 });
 const hrsaPoints = L.geoJSON(null, {
   pointToLayer: (_feature, latlng) => L.marker(latlng, { icon: hrsaMarkerIcon }),
-  onEachFeature: (feature, layer) => layer.bindPopup(pointPopup(feature.properties, "HRSA health center"))
+  onEachFeature: (feature, layer) => bindPointPopup(feature, layer, "HRSA health center")
 });
 const eyePoints = L.geoJSON(null, {
   pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: "#198754", fillOpacity: 0.95 }),
-  onEachFeature: (feature, layer) => layer.bindPopup(pointPopup(feature.properties, "Eye-care location"))
+  onEachFeature: (feature, layer) => bindPointPopup(feature, layer, "Eye-care location")
 });
 const shortagePolygons = L.geoJSON(null, {
   style: (feature) => shortageAreaStyle(feature),
@@ -1211,6 +1211,10 @@ function showTractPopup(feature, layer) {
   layer.bindPopup(lines.join("")).openPopup();
 }
 
+function bindPointPopup(feature, layer, defaultTitle) {
+  layer.bindPopup(pointPopup(feature.properties, defaultTitle), { autoPan: false, maxWidth: 360, maxHeight: 320 });
+}
+
 function pointPopup(properties, defaultTitle) {
   const fields = properties || {};
   const preferred = ["Facility_Name", "SITE_NM", "NAME", "name", "Clinic", "clinic", "Facility", "facility", "HpsNM", "HPSA Name"];
@@ -1406,7 +1410,7 @@ function redrawCustomPolygons(key) {
       pointToLayer: (_feature, latlng) => key === "hrsa"
         ? L.marker(latlng, { icon: hrsaMarkerIcon })
         : L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: "#198754", fillOpacity: 0.95 }),
-      onEachFeature: (feature, child) => child.bindPopup(pointPopup(feature.properties, key === "eye" ? "Eye-care location" : "Uploaded HRSA location"))
+      onEachFeature: (feature, child) => bindPointPopup(feature, child, key === "eye" ? "Eye-care location" : "Uploaded HRSA location")
     });
     group.addLayer(layer);
   } else if (imported.kind === "areas") {
