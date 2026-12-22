@@ -1,2 +1,35 @@
-# AIDiabetes-SkinCancer
-Interactive map of diabetes burden, social vulnerability (SVI), healthcare shortages, and eye-care access to identify communities that may benefit from AI-assisted diabetic retinopathy screening.
+# Community Health Atlas
+
+An interactive, browser-based U.S. census tract map for exploring diabetes burden, social vulnerability, HRSA health center locations, eye-care locations, and primary care shortage areas.
+
+## Run locally
+
+Serve this folder with any static web server and open its `index.html`. The map uses Leaflet, OpenStreetMap tiles, Census TIGERweb, and public health data services, so an internet connection is required. There is no build step or package installation.
+
+The map opens with state-level diabetes summaries. Zoom levels 5–6 show county summaries; level 7 and closer show census tracts. SVI, provider locations, and shortage-area data remain tract/local views at zoom level 7+ to keep Census requests manageable. Each boundary request is limited to the current map extent.
+
+Thematic fills are semi-transparent. State names are labeled directly on the map; county and tract labels appear when the view is not too dense, and otherwise appear when hovering or tapping an area. Labels have no background boxes.
+
+## Layers and sources
+
+| Layer | Source and vintage | Notes |
+| --- | --- | --- |
+| Diabetes burden | Supplied state, county, and tract CSVs | State/county prevalence is adult-population-weighted from tract estimates, not official CDC PLACES state/county estimates. The files do not specify their release vintage; missing summaries and tract values use a soft diagonal hatch, not zero. |
+| Social vulnerability (SVI) | CDC/ATSDR SVI 2022, based on ACS 2018–2022 | Overall theme percentile (0–1), with workbook county values for eight states and tract values for 14 states overriding matching public records. The New York workbook's vintage is not stated. Deeper blue SVI and red diabetes scales blend to deep violet where both are high. |
+| HRSA health centers | HRSA GIS service | Service delivery locations; verify site details and operating status with HRSA. |
+| Eye-care specialty clinics | User-provided data | CMS NPPES is a provider registry, not a verified or complete clinic inventory. |
+| Primary-care shortage / underserved areas | User-supplied HRSA shortage workbook | Includes primary-care HPSA and MUA/P designations. County summaries appear at zooms 5–6; tract flags at zoom 7+. This workbook snapshot is not a live feed; verify current designation details with HRSA. |
+
+Census tract boundaries are queried from the U.S. Census Bureau TIGERweb. Public-service availability and update schedules can change; displayed estimates and designations are not substitutes for source documentation or local validation.
+
+SVI changes geographic detail as you zoom: state summaries below zoom 5, counties at zooms 5–6, and tracts at zoom 7+. State summaries are calculated from the arithmetic mean of available county overall percentiles; popups also show the county-population-weighted mean for context. These derived means are not official CDC/ATSDR state SVI scores. The supplied workbooks contain 506 county records for Arizona, Colorado, Kansas, Nebraska, New Mexico, North Dakota, Oklahoma, and South Dakota, plus 25,812 tract records covering those states, Florida, Maryland, New York, Pennsylvania, South Carolina, and Virginia. The New York workbook adds 5,397 unique tracts; 148 SVI values are missing or suppressed (`-999`) and remain unmapped. Across all bundled tract records, 372 SVI scores are blank. Blank workbook scores remain unmapped rather than falling back to a public value or being treated as zero. Nationwide county and tract coverage comes from the public CDC/ATSDR SVI 2022 ArcGIS service, with workbook values taking precedence for matching geographies. The New York workbook's data vintage is not stated.
+
+The attached HRSA Data Warehouse workbook (retrieval date stated in the workbook: 2026-11-29) is normalized into `data/HRSA_Shortage_Counties.csv` and `data/HRSA_Shortage_Tracts.csv`. It supplies 3,072 county records and 22,460 unique tract records. The map distinguishes primary-care HPSA (red), MUA/P (purple), and geographies designated for both (violet). One county row with an invalid FIPS was excluded. A tract not present in the workbook is unreported, not confirmed to have no designation. HRSA designations can change; consult the official HRSA data before operational use.
+
+## Upload your own data
+
+The Diabetes layer uses `data/Diabetes_State_Summary.csv` below zoom 5, `data/Diabetes_County_Summary.csv` at zooms 5–6, and `data/Diabetes_Tracts.csv` at zoom 7+. The summary CSVs contain 51 state/DC rows and 3,143 county-equivalent rows; 2 state and 187 county prevalence values are missing. Summary popups show weighted prevalence, population, estimated adults with diabetes, and tract coverage. Tract popups include the 95% confidence interval and population/access fields. Missing summary or tract prevalence is hatched, not treated as zero. The color scale uses the maximum at the current geography level, so use popup percentages for comparisons across zoom levels. The tract file has 83,522 unique tract IDs, 4,707 blank prevalence values, and a 0.7%–50.8% reported range. Release vintages are not stated.
+
+Use the upload control on a layer card to add a CSV or GeoJSON file. CSVs for other tract layers need an 11-digit `GEOID`/`TRACTFIPS` column and at least one numeric field. CSVs for location layers need `latitude` and `longitude` columns. GeoJSON point features work for location layers; polygon features work for shortage areas. Tract layers also accept GeoJSON features with a tract GEOID property and numeric fields.
+
+Uploads stay in the current browser tab, are not sent to a server, and are cleared when the page is reloaded.
