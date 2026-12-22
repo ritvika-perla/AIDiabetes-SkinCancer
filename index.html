@@ -35,14 +35,18 @@
 
         <section class="layer-card" data-layer="diabetes">
           <div class="layer-row">
+            <span class="layer-symbol diabetes-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="4"></circle><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle></svg>
+            </span>
             <label class="layer-toggle">
               <input id="toggle-diabetes" type="checkbox" checked>
+              <span class="layer-copy">
+                <span class="layer-name">Diabetes burden</span>
+                <span class="layer-description">Adult prevalence: state → county → tract detail.</span>
+              </span>
               <span class="switch" aria-hidden="true"></span>
-              <span class="layer-name">Diabetes burden</span>
             </label>
-            <span class="layer-symbol diabetes-symbol" aria-hidden="true">▦</span>
           </div>
-          <p class="layer-description">Adult prevalence: state → county → tract detail.</p>
           <div class="source-row"><span class="source-dot"></span><span id="status-diabetes">Supplied summaries and tract data · vintage not stated</span></div>
           <details class="layer-details">
             <summary>Source &amp; data notes</summary>
@@ -57,14 +61,18 @@
 
         <section class="layer-card" data-layer="svi">
           <div class="layer-row">
+            <span class="layer-symbol svi-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3 21 12 12 21 3 12 12 3Z"></path></svg>
+            </span>
             <label class="layer-toggle">
               <input id="toggle-svi" type="checkbox">
+              <span class="layer-copy">
+                <span class="layer-name">Social vulnerability (SVI)</span>
+                <span class="layer-description">State → county → tract vulnerability detail.</span>
+              </span>
               <span class="switch" aria-hidden="true"></span>
-              <span class="layer-name">Social vulnerability (SVI)</span>
             </label>
-            <span class="layer-symbol svi-symbol" aria-hidden="true">▦</span>
           </div>
-          <p class="layer-description">State → county → tract vulnerability detail.</p>
           <div class="source-row"><span class="source-dot"></span><span id="status-svi">CDC/ATSDR · 2022 SVI</span></div>
           <details class="layer-details">
             <summary>Source &amp; data notes</summary>
@@ -79,14 +87,18 @@
 
         <section class="layer-card" data-layer="hrsa">
           <div class="layer-row">
+            <span class="layer-symbol hrsa-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"></path></svg>
+            </span>
             <label class="layer-toggle">
               <input id="toggle-hrsa" type="checkbox">
+              <span class="layer-copy">
+                <span class="layer-name">HRSA health centers</span>
+                <span class="layer-description">Health Center Program service delivery sites.</span>
+              </span>
               <span class="switch" aria-hidden="true"></span>
-              <span class="layer-name">HRSA health centers</span>
             </label>
-            <span class="layer-symbol hrsa-symbol" aria-hidden="true">▲</span>
           </div>
-          <p class="layer-description">Health Center Program service delivery sites.</p>
           <div class="source-row"><span class="source-dot"></span><span id="status-hrsa">HRSA GIS · live service</span></div>
           <details class="layer-details">
             <summary>Source &amp; data notes</summary>
@@ -99,14 +111,18 @@
 
         <section class="layer-card" data-layer="eye">
           <div class="layer-row">
+            <span class="layer-symbol eye-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.7"></circle></svg>
+            </span>
             <label class="layer-toggle">
               <input id="toggle-eye" type="checkbox">
+              <span class="layer-copy">
+                <span class="layer-name">Eye-care specialty clinics</span>
+                <span class="layer-description">Ophthalmology and optometry practice locations.</span>
+              </span>
               <span class="switch" aria-hidden="true"></span>
-              <span class="layer-name">Eye-care specialty clinics</span>
             </label>
-            <span class="layer-symbol eye-symbol" aria-hidden="true">●</span>
           </div>
-          <p class="layer-description">Ophthalmology and optometry practice locations.</p>
           <div class="source-row"><span class="source-dot"></span><span id="status-eye">CMS Doctors &amp; Clinicians · retrieved 2026-11-30</span></div>
           <details class="layer-details">
             <summary>Source &amp; data notes</summary>
@@ -119,14 +135,18 @@
 
         <section class="layer-card" data-layer="shortage">
           <div class="layer-row">
+            <span class="layer-symbol shortage-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 3.2"></circle></svg>
+            </span>
             <label class="layer-toggle">
               <input id="toggle-shortage" type="checkbox">
+              <span class="layer-copy">
+                <span class="layer-name">Primary care shortage areas</span>
+                <span class="layer-description">County → tract detail for primary-care HPSA and MUA/P designations.</span>
+              </span>
               <span class="switch" aria-hidden="true"></span>
-              <span class="layer-name">Primary care shortage areas</span>
             </label>
-            <span class="layer-symbol shortage-symbol" aria-hidden="true">◇</span>
           </div>
-          <p class="layer-description">County → tract detail for primary-care HPSA and MUA/P designations.</p>
           <div class="source-row"><span class="source-dot"></span><span id="status-shortage">HRSA HPSA · primary care</span></div>
           <details class="layer-details">
             <summary>Source &amp; data notes</summary>
