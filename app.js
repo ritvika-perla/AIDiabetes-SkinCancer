@@ -39,6 +39,8 @@ let shortageDataPromise = null;
 let shortageCountyRecords = new Map();
 let shortageTractRecords = new Map();
 let eyeCareLocationsPromise = null;
+let openPopupCount = 0;
+let popupRefreshPending = false;
 let visibleTracts = null;
 let currentRequest = null;
 let refreshSequence = 0;
@@ -137,7 +139,25 @@ for (const key of ["diabetes", "svi", "shortage"]) {
   });
 }
 updateDiabetesScale();
-map.on("moveend", refreshVisibleData);
+map.on("popupopen", () => {
+  openPopupCount++;
+});
+map.on("popupclose", () => {
+  openPopupCount = Math.max(0, openPopupCount - 1);
+  if (openPopupCount || !popupRefreshPending) return;
+  window.setTimeout(() => {
+    if (openPopupCount || !popupRefreshPending) return;
+    popupRefreshPending = false;
+    refreshVisibleData();
+  }, 0);
+});
+map.on("moveend", () => {
+  if (openPopupCount) {
+    popupRefreshPending = true;
+    return;
+  }
+  refreshVisibleData();
+});
 syncLayers();
 refreshVisibleData();
 
@@ -257,6 +277,7 @@ function boundsForQuery(bounds) {
 }
 
 function refreshVisibleData() {
+  popupRefreshPending = false;
   const requestId = ++refreshSequence;
   if (currentRequest) currentRequest.abort();
   currentRequest = new AbortController();
@@ -1212,7 +1233,8 @@ function showTractPopup(feature, layer) {
 }
 
 function bindPointPopup(feature, layer, defaultTitle) {
-  layer.bindPopup(pointPopup(feature.properties, defaultTitle), { autoPan: false, maxWidth: 360, maxHeight: 320 });
+  const maxHeight = Math.max(180, Math.min(420, map.getSize().y - 48));
+  layer.bindPopup(pointPopup(feature.properties, defaultTitle), { autoPan: true, maxWidth: 360, maxHeight });
 }
 
 function pointPopup(properties, defaultTitle) {
