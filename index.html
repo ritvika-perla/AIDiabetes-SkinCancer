@@ -169,6 +169,12 @@
             <span id="map-subheading" class="map-subheading">State-level diabetes overview</span>
           </div>
           <div class="map-tools">
+            <div class="county-search" id="county-search">
+              <label class="visually-hidden" for="county-search-input">Search U.S. counties and county-equivalent areas</label>
+              <input id="county-search-input" type="search" role="combobox" aria-autocomplete="list" aria-controls="county-search-results" aria-expanded="false" autocomplete="off" placeholder="Find a county or area…" title="Search by county or area name, state, or FIPS">
+              <div id="county-search-results" class="county-search-results" role="listbox" aria-label="County search results" hidden></div>
+              <span id="county-search-status" class="visually-hidden" aria-live="polite"></span>
+            </div>
             <div class="map-state"><span class="live-dot"></span><span id="map-status">Ready to explore</span></div>
             <button id="reset-map" class="reset-button" type="button" title="Reset map view">Reset view</button>
           </div>

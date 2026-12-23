@@ -48,6 +48,11 @@ let visibleTracts = null;
 let currentRequest = null;
 let refreshSequence = 0;
 let diabetesCsvPromise = null;
+let countySearchRequestId = 0;
+let countySearchMatches = [];
+let countySearchActiveIndex = -1;
+let countyBoundaryController = null;
+let countySelectionRequestId = 0;
 
 const map = L.map("map", { zoomControl: true, minZoom: 3, preferCanvas: true }).setView([38.4, -97.3], 4);
 const CARE_LOCATION_PANE = "careLocations";
@@ -126,8 +131,23 @@ const customGroups = Object.fromEntries(layerKeys.map((key) => [key, L.layerGrou
 const statusEl = document.getElementById("map-status");
 const mapStateEl = statusEl.parentElement;
 const tractFormatter = new Intl.NumberFormat("en-US");
+const countySearchBox = document.getElementById("county-search");
+const countySearchInput = document.getElementById("county-search-input");
+const countySearchResults = document.getElementById("county-search-results");
+const countySearchStatus = document.getElementById("county-search-status");
 
 document.getElementById("reset-map").addEventListener("click", () => map.setView([38.4, -97.3], 4));
+countySearchInput.addEventListener("input", searchCounties);
+countySearchInput.addEventListener("focus", () => {
+  if (countySearchInput.value.trim().length >= 2) searchCounties();
+});
+countySearchInput.addEventListener("keydown", handleCountySearchKeydown);
+countySearchResults.addEventListener("pointerdown", (event) => {
+  if (event.target instanceof Element && event.target.closest(".county-search-option")) event.preventDefault();
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!countySearchBox.contains(event.target)) closeCountySearchResults();
+});
 for (const key of layerKeys) {
   document.getElementById(`toggle-${key}`).addEventListener("change", (event) => {
     checked[key] = event.target.checked;
@@ -169,6 +189,160 @@ refreshVisibleData();
 function setMapStatus(message, state) {
   statusEl.textContent = message;
   mapStateEl.dataset.state = state || "";
+}
+
+async function searchCounties() {
+  const query = countySearchInput.value.trim().toLocaleLowerCase();
+  const requestId = ++countySearchRequestId;
+  countySearchMatches = [];
+  countySearchActiveIndex = -1;
+  countySearchInput.removeAttribute("aria-activedescendant");
+  countySearchResults.replaceChildren();
+  if (query.length < 2) {
+    closeCountySearchResults();
+    countySearchStatus.textContent = "Type at least two characters to search counties.";
+    return;
+  }
+  countySearchResults.hidden = false;
+  countySearchInput.setAttribute("aria-expanded", "true");
+  showCountySearchMessage("Loading county list…");
+  countySearchStatus.textContent = "Loading county search results.";
+  try {
+    const summaries = await loadDiabetesSummary("county");
+    if (requestId !== countySearchRequestId) return;
+    const matches = [];
+    for (const [fips, record] of summaries) {
+      const county = record.County || "";
+      const state = record.State || "";
+      const displayName = `${county}, ${state}`;
+      const searchText = `${displayName} ${county} County, ${state} ${fips}`.toLocaleLowerCase();
+      if (searchText.includes(query)) matches.push({ fips, record, displayName });
+    }
+    matches.sort((first, second) => {
+      const firstCounty = String(first.record.County || "");
+      const secondCounty = String(second.record.County || "");
+      const firstStarts = firstCounty.toLocaleLowerCase().startsWith(query) ? 0 : 1;
+      const secondStarts = secondCounty.toLocaleLowerCase().startsWith(query) ? 0 : 1;
+      return firstStarts - secondStarts || firstCounty.localeCompare(secondCounty) || String(first.record.State || "").localeCompare(String(second.record.State || ""));
+    });
+    if (!matches.length) {
+      showCountySearchMessage("No matching counties or areas. Try a name and state.");
+      countySearchStatus.textContent = "No matching counties or areas found.";
+      return;
+    }
+    countySearchMatches = matches.slice(0, 8);
+    countySearchResults.replaceChildren();
+    countySearchMatches.forEach((match) => {
+      const option = document.createElement("button");
+      option.id = `county-search-option-${match.fips}`;
+      option.className = "county-search-option";
+      option.type = "button";
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", "false");
+      option.tabIndex = -1;
+      const countyName = document.createElement("span");
+      countyName.className = "county-search-name";
+      countyName.textContent = match.displayName;
+      const countyCode = document.createElement("span");
+      countyCode.className = "county-search-code";
+      countyCode.textContent = match.fips;
+      option.append(countyName, countyCode);
+      option.addEventListener("click", () => locateCounty(match));
+      countySearchResults.appendChild(option);
+    });
+    const countNote = matches.length > countySearchMatches.length ? ` Showing the first ${countySearchMatches.length} of ${matches.length}.` : "";
+    const resultLabel = matches.length === 1 ? "1 county or area result." : `${matches.length} county or area results.`;
+    countySearchStatus.textContent = `${resultLabel}${countNote} Use the arrow keys to choose a result.`;
+  } catch (error) {
+    if (requestId !== countySearchRequestId) return;
+    const message = error instanceof Error ? error.message : "The county list could not be loaded.";
+    showCountySearchMessage("County search is unavailable. Check your connection and try again.");
+    countySearchStatus.textContent = `County search failed. ${message}`;
+  }
+}
+
+function handleCountySearchKeydown(event) {
+  if (!countySearchMatches.length) {
+    if (event.key === "Escape") closeCountySearchResults();
+    return;
+  }
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const direction = event.key === "ArrowDown" ? 1 : -1;
+    countySearchActiveIndex = countySearchActiveIndex < 0
+      ? (direction > 0 ? 0 : countySearchMatches.length - 1)
+      : (countySearchActiveIndex + direction + countySearchMatches.length) % countySearchMatches.length;
+    const options = countySearchResults.querySelectorAll(".county-search-option");
+    options.forEach((option, index) => option.setAttribute("aria-selected", String(index === countySearchActiveIndex)));
+    const activeOption = options[countySearchActiveIndex];
+    countySearchInput.setAttribute("aria-activedescendant", activeOption.id);
+    activeOption.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "Enter" && countySearchActiveIndex >= 0) {
+    event.preventDefault();
+    locateCounty(countySearchMatches[countySearchActiveIndex]);
+  } else if (event.key === "Escape") {
+    closeCountySearchResults();
+  }
+}
+
+function showCountySearchMessage(message) {
+  const item = document.createElement("div");
+  item.className = "county-search-message";
+  item.setAttribute("role", "presentation");
+  item.textContent = message;
+  countySearchResults.replaceChildren(item);
+}
+
+function closeCountySearchResults() {
+  countySearchRequestId++;
+  countySearchMatches = [];
+  countySearchActiveIndex = -1;
+  countySearchResults.hidden = true;
+  countySearchInput.setAttribute("aria-expanded", "false");
+  countySearchInput.removeAttribute("aria-activedescendant");
+}
+
+async function locateCounty(match) {
+  closeCountySearchResults();
+  countySearchInput.value = match.displayName;
+  countySearchStatus.textContent = `Finding ${match.displayName}.`;
+  setMapStatus(`Finding ${match.displayName}…`, "loading");
+  const fips = String(match.fips || "");
+  if (!/^\d{5}$/.test(fips)) {
+    setMapStatus("County search failed", "error");
+    countySearchStatus.textContent = "The selected county has an invalid FIPS code.";
+    return;
+  }
+  if (countyBoundaryController) countyBoundaryController.abort();
+  const controller = new AbortController();
+  countyBoundaryController = controller;
+  const requestId = ++countySelectionRequestId;
+  try {
+    const params = new URLSearchParams({
+      where: `GEOID = '${fips}'`,
+      outFields: "GEOID,STATE,NAME",
+      returnGeometry: "true",
+      outSR: "4326",
+      f: "geojson",
+      resultRecordCount: "1"
+    });
+    const data = await fetchJson(`${SOURCES.censusAreas}/1/query?${params}`, controller.signal);
+    if (controller.signal.aborted || requestId !== countySelectionRequestId) return;
+    if (!Array.isArray(data.features)) throw new Error("Census TIGERweb returned an unexpected county boundary response.");
+    const feature = data.features.find((item) => summaryAreaKey("county", item.properties || {}) === fips);
+    if (!feature) throw new Error("Census TIGERweb did not return the selected county boundary.");
+    const bounds = L.geoJSON(feature).getBounds();
+    if (!bounds.isValid()) throw new Error("The selected county boundary has no mappable extent.");
+    map.fitBounds(bounds.pad(0.08), { maxZoom: 8, padding: [20, 20] });
+    setMapStatus(`Located ${match.displayName}`, "");
+    countySearchStatus.textContent = `Map moved to ${match.displayName}.`;
+  } catch (error) {
+    if (controller.signal.aborted || requestId !== countySelectionRequestId) return;
+    const message = error instanceof Error ? error.message : "The county boundary could not be loaded.";
+    setMapStatus("County search failed", "error");
+    countySearchStatus.textContent = `Unable to locate ${match.displayName}. ${message}`;
+    showMapMessage(`${escapeHTML(message)} Check your connection and try another county.`);
+  }
 }
 
 function setLayerStatus(key, message, error) {

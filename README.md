@@ -8,6 +8,8 @@ Serve this folder with any static web server and open its `index.html`. The map 
 
 The map opens with state-level diabetes summaries. Zoom levels 5–6 show county summaries; level 7 and closer show census tracts. SVI, provider locations, and shortage-area data remain tract/local views at zoom level 7+ to keep Census requests manageable. Each boundary request is limited to the current map extent.
 
+Use the county search in the map toolbar to find a U.S. county or county-equivalent area by name, state, or both. Results come from the bundled county summary; selecting one requests its boundary from Census TIGERweb and zooms the map to that area.
+
 Thematic fills are semi-transparent. State names are labeled directly on the map; county and tract labels appear when the view is not too dense, and otherwise appear when hovering or tapping an area. Labels have no background boxes. With both Diabetes and SVI enabled, state, county, and tract popups show both measures. Areas with both measures use a distinct, more opaque violet ramp at every geography level; deepest violet indicates high values relative to both current scales, not an official access designation. County and tract boundaries use darker, stronger outlines for clarity.
 
 ## Layers and sources
