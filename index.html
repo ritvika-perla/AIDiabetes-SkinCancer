@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f4">
+    <title>Community Health Atlas</title>
+    <link rel="preconnect" href="https://unpkg.com">
+    <link rel="preconnect" href="https://tile.openstreetmap.org">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Community Health Atlas home">
+        <span class="brand-mark" aria-hidden="true">+</span>
+        <span>COMMUNITY <strong>HEALTH ATLAS</strong></span>
+      </a>
+      <div class="topbar-note"><span class="live-dot"></span> Public data · Census tracts</div>
+    </header>
+
+    <main class="app-shell">
+      <aside class="sidebar" aria-label="Map controls">
+        <div class="intro">
+          <p class="eyebrow">U.S. COMMUNITY PROFILE</p>
+          <h1>See health access<br>by neighborhood.</h1>
+          <p class="intro-copy">Explore tract-level diabetes burden alongside social vulnerability and access to care.</p>
+        </div>
+
+        <div class="section-heading">
+          <h2>MAP LAYERS</h2>
+          <span class="layer-count">05</span>
+        </div>
+        <p class="section-hint">Diabetes and SVI change from states to counties to tracts as you zoom in. Deep violet marks areas high in both; HRSA shows official shortage designations.</p>
+
+        <section class="layer-card" data-layer="diabetes">
+          <div class="layer-row">
+            <span class="layer-symbol diabetes-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="4"></circle><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle></svg>
+            </span>
+            <label class="layer-toggle">
+              <input id="toggle-diabetes" type="checkbox" checked>
+              <span class="layer-copy">
+                <span class="layer-name">Diabetes burden</span>
+                <span class="layer-description">Adult prevalence: state → county → tract detail.</span>
+              </span>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="source-row"><span class="source-dot"></span><span id="status-diabetes">Supplied summaries and tract data · vintage not stated</span></div>
+          <details class="layer-details">
+            <summary>Source &amp; data notes</summary>
+            <p>At zoom levels below 5, the map uses the supplied state summary; levels 5–6 use the county summary; level 7+ uses tract data. Tract estimates come from CDC PLACES Census Tract Data (GIS Friendly Format), bundled as <code>data/Diabetes_Tracts.csv</code>. The state and county CSVs contain adult-population-weighted summaries derived from tract estimates, not official CDC PLACES state or county estimates. The supplied release vintage is not stated. The color scale uses the current level's maximum, shown in the legend; compare popup percentages across levels rather than colors. The tract CSV's blank prevalence values are unreported, not zero, and are marked with a soft diagonal hatch. See the <a href="https://www.cdc.gov/places/tools/data-portal.html" target="_blank" rel="noreferrer">CDC PLACES Data Portal ↗</a> and <a href="https://www.cdc.gov/places/methodology/index.html" target="_blank" rel="noreferrer">methodology ↗</a>.</p>
+          </details>
+        </section>
+
+        <section class="layer-card" data-layer="svi">
+          <div class="layer-row">
+            <span class="layer-symbol svi-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3 21 12 12 21 3 12 12 3Z"></path></svg>
+            </span>
+            <label class="layer-toggle">
+              <input id="toggle-svi" type="checkbox">
+              <span class="layer-copy">
+                <span class="layer-name">Social vulnerability (SVI)</span>
+                <span class="layer-description">State → county → tract vulnerability detail.</span>
+              </span>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="source-row"><span class="source-dot"></span><span id="status-svi">CDC/ATSDR · 2022 SVI</span></div>
+          <details class="layer-details">
+            <summary>Source &amp; data notes</summary>
+            <p>Overall theme percentile (0–1) from CDC/ATSDR SVI 2022, based on ACS 2018–2022 data. At state zoom, the score is the unweighted mean of county percentiles; the popup also shows a population-weighted mean. Neither is an official state SVI score. County scores are nationwide CDC/ATSDR data with workbook county values for eight states; workbook tract data covers 14 states and overrides matching public records. This includes 5,397 New York tracts from a user-supplied workbook whose data vintage is not stated; 148 values are missing or suppressed and remain unmapped. Verify against the <a href="https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html" target="_blank" rel="noreferrer">official SVI data and methods ↗</a>.</p>
+          </details>
+        </section>
+
+        <section class="layer-card" data-layer="hrsa">
+          <div class="layer-row">
+            <span class="layer-symbol hrsa-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"></path></svg>
+            </span>
+            <label class="layer-toggle">
+              <input id="toggle-hrsa" type="checkbox">
+              <span class="layer-copy">
+                <span class="layer-name">HRSA health centers</span>
+                <span class="layer-description">Health Center Program service delivery sites.</span>
+              </span>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="source-row"><span class="source-dot"></span><span id="status-hrsa">HRSA GIS · live service</span></div>
+          <details class="layer-details">
+            <summary>Source &amp; data notes</summary>
+            <p>HRSA Health Center Service Delivery Sites. Site records and operating status follow the source service; verify details with HRSA before operational use. <a href="https://gisportal.hrsa.gov/server/rest/services/HealthCareFacilities/HealthCareFacilities/MapServer/18" target="_blank" rel="noreferrer">HRSA map service ↗</a></p>
+          </details>
+        </section>
+
+        <section class="layer-card" data-layer="eye">
+          <div class="layer-row">
+            <span class="layer-symbol eye-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.7"></circle></svg>
+            </span>
+            <label class="layer-toggle">
+              <input id="toggle-eye" type="checkbox">
+              <span class="layer-copy">
+                <span class="layer-name">Eye-care specialty clinics</span>
+                <span class="layer-description">Ophthalmology and optometry practice locations.</span>
+              </span>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="source-row"><span class="source-dot"></span><span id="status-eye">CMS Doctors &amp; Clinicians · retrieved 2026-11-30</span></div>
+          <details class="layer-details">
+            <summary>Source &amp; data notes</summary>
+            <p>The user-provided CMS Doctors and Clinicians National Downloadable File (retrieved 2026-11-30) contains 33,602 practice locations filtered to primary specialties ophthalmology and optometry; 33,592 have mappable coordinates and 10 do not. Each green dot represents one practice location and shows its available location, provider-count, facility, screening, and source fields. All mappable coordinates are ZIP-code centroids and are approximate. Provider enrollment does not verify that a site is currently open, offers appointments, or provides the listed screening services. Confirm details with the <a href="https://data.cms.gov/provider-data/dataset/mj5m-pzi6" target="_blank" rel="noreferrer">CMS source file ↗</a>.</p>
+          </details>
+        </section>
+
+        <section class="layer-card" data-layer="shortage">
+          <div class="layer-row">
+            <span class="layer-symbol shortage-symbol" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 3.2"></circle></svg>
+            </span>
+            <label class="layer-toggle">
+              <input id="toggle-shortage" type="checkbox">
+              <span class="layer-copy">
+                <span class="layer-name">Primary-care HPSA</span>
+                <span class="layer-description">State/county/tract scores 1–25 · darker yellow is higher.</span>
+              </span>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="source-row"><span class="source-dot"></span><span id="status-shortage">HRSA HPSA · primary care</span></div>
+          <details class="layer-details">
+            <summary>Source &amp; data notes</summary>
+            <p>Uses the attached HRSA Data Warehouse workbook (retrieval date stated in the workbook: 2026-11-29): 3,072 county records and 22,460 tract records for primary-care Health Professional Shortage Areas (HPSA). Fill uses the highest county HPSA score for state shading, the county maximum at zoom 5–6, and the tract score at zoom 7+, all on a fixed 1–25 yellow-to-deep-gold scale; higher scores are darker. State popups summarize the available county records. MUA/P-only records are not displayed. One county row with an invalid FIPS was excluded. A tract absent from the workbook is unreported here, not confirmed to have no designation. This is a snapshot; verify current status and scope in <a href="https://data.hrsa.gov/data/download" target="_blank" rel="noreferrer">HRSA's official data ↗</a> before making decisions.</p>
+          </details>
+          <label class="upload-button" for="upload-shortage">＋ Add area data</label>
+          <input class="file-input" id="upload-shortage" type="file" accept=".csv,.json,.geojson">
+          <div class="upload-meta" id="upload-status-shortage">GeoJSON polygons or tract-linked CSV</div>
+          <label class="custom-field-label" for="field-shortage">Color by uploaded field</label>
+          <select class="custom-field" id="field-shortage" aria-label="Shortage area upload color field" hidden></select>
+        </section>
+
+        <div class="privacy-note"><span aria-hidden="true">◈</span><p>Your files are read locally in this tab and are never uploaded. Reloading the page clears them.</p></div>
+      </aside>
+
+      <section class="map-panel" aria-label="Interactive U.S. census tract map">
+        <div class="map-toolbar">
+          <div class="map-heading">
+            <span class="eyebrow">UNITED STATES</span>
+            <span id="map-subheading" class="map-subheading">State-level diabetes overview</span>
+          </div>
+          <div class="map-tools">
+            <div class="county-search" id="county-search">
+              <label class="visually-hidden" for="county-search-input">Search U.S. counties and county-equivalent areas</label>
+              <input id="county-search-input" type="search" role="combobox" aria-autocomplete="list" aria-controls="county-search-results" aria-expanded="false" autocomplete="off" placeholder="Find a county or area…" title="Search by county or area name, state, or FIPS">
+              <div id="county-search-results" class="county-search-results" role="listbox" aria-label="County search results" hidden></div>
+              <span id="county-search-status" class="visually-hidden" aria-live="polite"></span>
+            </div>
+            <div class="map-state"><span class="live-dot"></span><span id="map-status">Ready to explore</span></div>
+            <button id="reset-map" class="reset-button" type="button" title="Reset map view">Reset view</button>
+          </div>
+        </div>
+        <div id="map" role="application" aria-label="Interactive map; use map controls to zoom and pan"></div>
+        <div class="map-footer">
+          <div class="legend" id="legend">
+            <span class="legend-label">LAYER KEY</span>
+            <span class="legend-item"><i class="legend-swatch diabetes-swatch"></i> Diabetes <span id="diabetes-scale-level">state-level</span> scale: white 0% → deep orange <span class="legend-range" id="diabetes-range">data max</span></span>
+            <span class="legend-item"><i class="legend-swatch missing-swatch"></i> Diabetes data missing · soft hatch</span>
+            <span class="legend-item"><i class="legend-swatch svi-swatch"></i> SVI · 0–1 · blue scale</span>
+            <span class="legend-item"><i class="legend-swatch combined-swatch"></i> Diabetes + SVI overlap · violet</span>
+            <span class="legend-item"><i class="legend-swatch high-need-swatch"></i> Both high relative to scales · highest combined burden</span>
+            <span class="legend-item"><i class="legend-swatch diabetes-hpsa-swatch"></i> Diabetes + HPSA · orange</span>
+            <span class="legend-item"><i class="legend-swatch svi-hpsa-swatch"></i> SVI + HPSA · green</span>
+            <span class="legend-item"><i class="legend-swatch all-layers-swatch"></i> Diabetes + SVI + HPSA · brown</span>
+            <span class="legend-item"><i class="legend-dot hrsa-dot"></i> HRSA center</span>
+            <span class="legend-item"><i class="legend-dot eye-dot"></i> Eye-care location</span>
+            <span class="legend-item"><i class="legend-swatch shortage-swatch"></i> Primary-care HPSA score: low 1 → high 25</span>
+            <span class="legend-item"><i class="legend-swatch shortage-score-missing-swatch"></i> HPSA score unavailable</span>
+          </div>
+          <div class="attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors · Tracts: <a href="https://tigerweb.geo.census.gov/" target="_blank" rel="noreferrer">U.S. Census Bureau TIGERweb</a></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="app.js"></script>
+  </body>
+</html>
