@@ -142,7 +142,7 @@
               <input id="toggle-shortage" type="checkbox">
               <span class="layer-copy">
                 <span class="layer-name">Primary care shortage areas</span>
-                <span class="layer-description">County → tract detail for primary-care HPSA and MUA/P designations.</span>
+                <span class="layer-description">HPSA score 1–25 · darker yellow is higher; MUA/P stays purple.</span>
               </span>
               <span class="switch" aria-hidden="true"></span>
             </label>
@@ -150,7 +150,7 @@
           <div class="source-row"><span class="source-dot"></span><span id="status-shortage">HRSA HPSA · primary care</span></div>
           <details class="layer-details">
             <summary>Source &amp; data notes</summary>
-            <p>Uses the attached HRSA Data Warehouse workbook (retrieval date stated in the workbook: 2026-11-29): 3,072 county records and 22,460 tract records for primary-care Health Professional Shortage Areas (HPSA) and Medically Underserved Areas/Populations (MUA/P). County summaries appear at zoom 5–6; tract flags appear at zoom 7+. One county row with an invalid FIPS was excluded. A tract absent from the workbook is unreported here, not confirmed to have no designation. This is a snapshot; verify current status and scope in <a href="https://data.hrsa.gov/data/download" target="_blank" rel="noreferrer">HRSA's official data ↗</a> before making decisions.</p>
+            <p>Uses the attached HRSA Data Warehouse workbook (retrieval date stated in the workbook: 2026-11-29): 3,072 county records and 22,460 tract records for primary-care Health Professional Shortage Areas (HPSA) and Medically Underserved Areas/Populations (MUA/P). HPSA fill uses the county maximum score or tract score on a fixed 1–25 yellow-to-deep-gold scale; higher scores are darker. MUA/P-only areas remain purple, and areas with both designations retain the HPSA score fill with a violet outline. County summaries appear at zoom 5–6; tract flags appear at zoom 7+. One county row with an invalid FIPS was excluded. A tract absent from the workbook is unreported here, not confirmed to have no designation. This is a snapshot; verify current status and scope in <a href="https://data.hrsa.gov/data/download" target="_blank" rel="noreferrer">HRSA's official data ↗</a> before making decisions.</p>
           </details>
           <label class="upload-button" for="upload-shortage">＋ Add area data</label>
           <input class="file-input" id="upload-shortage" type="file" accept=".csv,.json,.geojson">
@@ -190,9 +190,10 @@
             <span class="legend-item"><i class="legend-swatch high-need-swatch"></i> Both high relative to scales · highest combined burden</span>
             <span class="legend-item"><i class="legend-dot hrsa-dot"></i> HRSA center</span>
             <span class="legend-item"><i class="legend-dot eye-dot"></i> Eye-care location</span>
-            <span class="legend-item"><i class="legend-swatch shortage-swatch"></i> Primary-care HPSA</span>
-            <span class="legend-item"><i class="legend-swatch muap-swatch"></i> MUA/P</span>
-            <span class="legend-item"><i class="legend-swatch shortage-both-swatch"></i> HPSA + MUA/P</span>
+            <span class="legend-item"><i class="legend-swatch shortage-swatch"></i> Primary-care HPSA score: 1 → 25</span>
+            <span class="legend-item"><i class="legend-swatch muap-swatch"></i> MUA/P only</span>
+            <span class="legend-item"><i class="legend-swatch shortage-both-swatch"></i> HPSA + MUA/P · violet outline</span>
+            <span class="legend-item"><i class="legend-swatch shortage-score-missing-swatch"></i> HPSA score unavailable</span>
           </div>
           <div class="attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors · Tracts: <a href="https://tigerweb.geo.census.gov/" target="_blank" rel="noreferrer">U.S. Census Bureau TIGERweb</a></div>
         </div>

@@ -131,9 +131,10 @@ a { color: #167766; }
 .svi-swatch { background: linear-gradient(90deg, #eff6ff, #1d4ed8); }
 .combined-swatch { background: linear-gradient(90deg, #ddd6fe, #3b0764); }
 .high-need-swatch { background: #3b0764; }
-.shortage-swatch { background: #b42338; }
+.shortage-swatch { background: linear-gradient(90deg, #fff4bf, #854d0e); }
 .muap-swatch { background: #593a9f; }
-.shortage-both-swatch { background: #562b73; }
+.shortage-both-swatch { border: 2px solid #593a9f; background: linear-gradient(90deg, #fff4bf, #854d0e); }
+.shortage-score-missing-swatch { background: #d6d3cd; }
 .missing-swatch {
   background-color: #fff9ef;
   background-image: repeating-linear-gradient(45deg, transparent 0 7px, rgba(148, 106, 75, .55) 7px 7.8px);

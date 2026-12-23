@@ -24,6 +24,12 @@ const SVI_COLOR_LOW = "#eff6ff";
 const SVI_COLOR_HIGH = "#1d4ed8";
 const OVERLAP_COLOR_LOW = "#ddd6fe";
 const OVERLAP_COLOR_HIGH = "#3b0764";
+const HPSA_SCORE_MIN = 1;
+const HPSA_SCORE_MAX = 25;
+const HPSA_SCORE_COLOR_LOW = "#fff4bf";
+const HPSA_SCORE_COLOR_HIGH = "#854d0e";
+const HPSA_SCORE_MISSING_COLOR = "#d6d3cd";
+const MUAP_COLOR = "#593a9f";
 const layerKeys = ["diabetes", "svi", "hrsa", "eye", "shortage"];
 const checked = Object.fromEntries(layerKeys.map((key) => [key, document.getElementById(`toggle-${key}`).checked]));
 const dataByTract = { diabetes: new Map(), svi: new Map() };
@@ -1130,8 +1136,22 @@ function shortageAreaStyle(feature) {
     ? (numericValue(record.MUAP_Designations) || 0) > 0
     : isDesignated(record.MUAP);
   if (!primaryCare && !underserved) return { fillOpacity: 0, weight: 0 };
-  const fillColor = primaryCare && underserved ? "#562b73" : primaryCare ? "#b42338" : "#593a9f";
-  return { color: "#fff", weight: geoid.length === 5 ? 0.55 : 0, fillColor, fillOpacity: 0.62 };
+  const score = numericValue(geoid.length === 5 ? record.Primary_Care_Max_HPSA_Score : record.Primary_Care_HPSA_Score);
+  const fillColor = primaryCare
+    ? score === null ? HPSA_SCORE_MISSING_COLOR : shortageScoreColor(score)
+    : MUAP_COLOR;
+  const bothDesignations = primaryCare && underserved;
+  return {
+    color: bothDesignations ? MUAP_COLOR : "#fff",
+    weight: bothDesignations ? (geoid.length === 5 ? 1.35 : 1.1) : geoid.length === 5 ? 0.55 : 0,
+    fillColor,
+    fillOpacity: 0.68
+  };
+}
+
+function shortageScoreColor(score) {
+  const intensity = (score - HPSA_SCORE_MIN) / (HPSA_SCORE_MAX - HPSA_SCORE_MIN);
+  return scaleColor(intensity, 1, HPSA_SCORE_COLOR_LOW, HPSA_SCORE_COLOR_HIGH);
 }
 
 function shortageTractPopup(properties) {
