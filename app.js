@@ -375,7 +375,7 @@ function bindAreaNameTooltip(feature, layer, level) {
     className: `area-name-tooltip area-name-tooltip-${level}`,
     direction: "center",
     opacity: 1,
-    permanent: false
+    permanent: level === "state"
   });
 }
 
