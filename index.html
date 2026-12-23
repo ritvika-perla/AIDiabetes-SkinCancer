@@ -50,7 +50,7 @@
           <div class="source-row"><span class="source-dot"></span><span id="status-diabetes">Supplied summaries and tract data · vintage not stated</span></div>
           <details class="layer-details">
             <summary>Source &amp; data notes</summary>
-            <p>At zoom levels below 5, the map uses the supplied state summary; levels 5–6 use the county summary; level 7+ uses tract data. The state and county CSVs contain adult-population-weighted summaries derived from tract estimates, not official CDC PLACES state or county estimates. Their release vintage is not stated. The color scale uses the current level's maximum, shown in the legend; compare popup percentages across levels rather than colors. The tract CSV's blank prevalence values are unreported, not zero, and are marked with a soft diagonal hatch. <a href="https://www.cdc.gov/places/" target="_blank" rel="noreferrer">CDC PLACES methodology ↗</a></p>
+            <p>At zoom levels below 5, the map uses the supplied state summary; levels 5–6 use the county summary; level 7+ uses tract data. Tract estimates come from CDC PLACES Census Tract Data (GIS Friendly Format), bundled as <code>data/Diabetes_Tracts.csv</code>. The state and county CSVs contain adult-population-weighted summaries derived from tract estimates, not official CDC PLACES state or county estimates. The supplied release vintage is not stated. The color scale uses the current level's maximum, shown in the legend; compare popup percentages across levels rather than colors. The tract CSV's blank prevalence values are unreported, not zero, and are marked with a soft diagonal hatch. See the <a href="https://www.cdc.gov/places/tools/data-portal.html" target="_blank" rel="noreferrer">CDC PLACES Data Portal ↗</a> and <a href="https://www.cdc.gov/places/methodology/index.html" target="_blank" rel="noreferrer">methodology ↗</a>.</p>
           </details>
         </section>
 
@@ -94,9 +94,6 @@
             <summary>Source &amp; data notes</summary>
             <p>HRSA Health Center Service Delivery Sites. Site records and operating status follow the source service; verify details with HRSA before operational use. <a href="https://gisportal.hrsa.gov/server/rest/services/HealthCareFacilities/HealthCareFacilities/MapServer/18" target="_blank" rel="noreferrer">HRSA map service ↗</a></p>
           </details>
-          <label class="upload-button" for="upload-hrsa">＋ Add location data</label>
-          <input class="file-input" id="upload-hrsa" type="file" accept=".csv,.json,.geojson">
-          <div class="upload-meta" id="upload-status-hrsa">CSV with latitude/longitude or GeoJSON</div>
         </section>
 
         <section class="layer-card" data-layer="eye">
@@ -118,9 +115,6 @@
             <summary>Source &amp; data notes</summary>
             <p>The user-provided CMS Doctors and Clinicians National Downloadable File (retrieved 2026-11-30) contains 33,602 practice locations filtered to primary specialties ophthalmology and optometry; 33,592 have mappable coordinates and 10 do not. Each green dot represents one practice location and shows its available location, provider-count, facility, screening, and source fields. All mappable coordinates are ZIP-code centroids and are approximate. Provider enrollment does not verify that a site is currently open, offers appointments, or provides the listed screening services. Confirm details with the <a href="https://data.cms.gov/provider-data/dataset/mj5m-pzi6" target="_blank" rel="noreferrer">CMS source file ↗</a>.</p>
           </details>
-          <label class="upload-button" for="upload-eye">＋ Add location data</label>
-          <input class="file-input" id="upload-eye" type="file" accept=".csv,.json,.geojson">
-          <div class="upload-meta" id="upload-status-eye">CSV with latitude/longitude or GeoJSON</div>
         </section>
 
         <section class="layer-card" data-layer="shortage">
