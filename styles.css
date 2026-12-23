@@ -131,9 +131,10 @@ a { color: #167766; }
 .svi-swatch { background: linear-gradient(90deg, #eff6ff, #1d4ed8); }
 .combined-swatch { background: linear-gradient(90deg, #ddd6fe, #3b0764); }
 .high-need-swatch { background: #3b0764; }
-.shortage-swatch { background: linear-gradient(90deg, #fff4bf, #854d0e); }
-.muap-swatch { background: #593a9f; }
-.shortage-both-swatch { border: 2px solid #593a9f; background: linear-gradient(90deg, #fff4bf, #854d0e); }
+.shortage-swatch { width: 42px; height: 12px; border-color: #a77815; background: linear-gradient(90deg, #fff4bf, #854d0e); }
+.diabetes-hpsa-swatch { background: linear-gradient(90deg, #fff7ed, #c2410c); }
+.svi-hpsa-swatch { background: linear-gradient(90deg, #f0fdf4, #15803d); }
+.all-layers-swatch { background: linear-gradient(90deg, #fffbeb, #713f12); }
 .shortage-score-missing-swatch { background: #d6d3cd; }
 .missing-swatch {
   background-color: #fff9ef;

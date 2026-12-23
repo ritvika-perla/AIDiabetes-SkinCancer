@@ -52,11 +52,6 @@
             <summary>Source &amp; data notes</summary>
             <p>At zoom levels below 5, the map uses the supplied state summary; levels 5–6 use the county summary; level 7+ uses tract data. The state and county CSVs contain adult-population-weighted summaries derived from tract estimates, not official CDC PLACES state or county estimates. Their release vintage is not stated. The color scale uses the current level's maximum, shown in the legend; compare popup percentages across levels rather than colors. The tract CSV's blank prevalence values are unreported, not zero, and are marked with a soft diagonal hatch. <a href="https://www.cdc.gov/places/" target="_blank" rel="noreferrer">CDC PLACES methodology ↗</a></p>
           </details>
-          <label class="upload-button" for="upload-diabetes">＋ Add tract data</label>
-          <input class="file-input" id="upload-diabetes" type="file" accept=".csv,.json,.geojson">
-          <div class="upload-meta" id="upload-status-diabetes">CSV or GeoJSON · stays in this browser</div>
-          <label class="custom-field-label" for="field-diabetes">Color by uploaded field</label>
-          <select class="custom-field" id="field-diabetes" aria-label="Diabetes upload color field" hidden></select>
         </section>
 
         <section class="layer-card" data-layer="svi">
@@ -78,11 +73,6 @@
             <summary>Source &amp; data notes</summary>
             <p>Overall theme percentile (0–1) from CDC/ATSDR SVI 2022, based on ACS 2018–2022 data. At state zoom, the score is the unweighted mean of county percentiles; the popup also shows a population-weighted mean. Neither is an official state SVI score. County scores are nationwide CDC/ATSDR data with workbook county values for eight states; workbook tract data covers 14 states and overrides matching public records. This includes 5,397 New York tracts from a user-supplied workbook whose data vintage is not stated; 148 values are missing or suppressed and remain unmapped. Verify against the <a href="https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html" target="_blank" rel="noreferrer">official SVI data and methods ↗</a>.</p>
           </details>
-          <label class="upload-button" for="upload-svi">＋ Add tract data</label>
-          <input class="file-input" id="upload-svi" type="file" accept=".csv,.json,.geojson">
-          <div class="upload-meta" id="upload-status-svi">CSV or GeoJSON · stays in this browser</div>
-          <label class="custom-field-label" for="field-svi">Color by uploaded field</label>
-          <select class="custom-field" id="field-svi" aria-label="SVI upload color field" hidden></select>
         </section>
 
         <section class="layer-card" data-layer="hrsa">
@@ -141,8 +131,8 @@
             <label class="layer-toggle">
               <input id="toggle-shortage" type="checkbox">
               <span class="layer-copy">
-                <span class="layer-name">Primary care shortage areas</span>
-                <span class="layer-description">HPSA score 1–25 · darker yellow is higher; MUA/P stays purple.</span>
+                <span class="layer-name">Primary-care HPSA</span>
+                <span class="layer-description">State/county/tract scores 1–25 · darker yellow is higher.</span>
               </span>
               <span class="switch" aria-hidden="true"></span>
             </label>
@@ -150,7 +140,7 @@
           <div class="source-row"><span class="source-dot"></span><span id="status-shortage">HRSA HPSA · primary care</span></div>
           <details class="layer-details">
             <summary>Source &amp; data notes</summary>
-            <p>Uses the attached HRSA Data Warehouse workbook (retrieval date stated in the workbook: 2026-11-29): 3,072 county records and 22,460 tract records for primary-care Health Professional Shortage Areas (HPSA) and Medically Underserved Areas/Populations (MUA/P). HPSA fill uses the county maximum score or tract score on a fixed 1–25 yellow-to-deep-gold scale; higher scores are darker. MUA/P-only areas remain purple, and areas with both designations retain the HPSA score fill with a violet outline. County summaries appear at zoom 5–6; tract flags appear at zoom 7+. One county row with an invalid FIPS was excluded. A tract absent from the workbook is unreported here, not confirmed to have no designation. This is a snapshot; verify current status and scope in <a href="https://data.hrsa.gov/data/download" target="_blank" rel="noreferrer">HRSA's official data ↗</a> before making decisions.</p>
+            <p>Uses the attached HRSA Data Warehouse workbook (retrieval date stated in the workbook: 2026-11-29): 3,072 county records and 22,460 tract records for primary-care Health Professional Shortage Areas (HPSA). Fill uses the highest county HPSA score for state shading, the county maximum at zoom 5–6, and the tract score at zoom 7+, all on a fixed 1–25 yellow-to-deep-gold scale; higher scores are darker. State popups summarize the available county records. MUA/P-only records are not displayed. One county row with an invalid FIPS was excluded. A tract absent from the workbook is unreported here, not confirmed to have no designation. This is a snapshot; verify current status and scope in <a href="https://data.hrsa.gov/data/download" target="_blank" rel="noreferrer">HRSA's official data ↗</a> before making decisions.</p>
           </details>
           <label class="upload-button" for="upload-shortage">＋ Add area data</label>
           <input class="file-input" id="upload-shortage" type="file" accept=".csv,.json,.geojson">
@@ -188,11 +178,12 @@
             <span class="legend-item"><i class="legend-swatch svi-swatch"></i> SVI · 0–1 · blue scale</span>
             <span class="legend-item"><i class="legend-swatch combined-swatch"></i> Diabetes + SVI overlap · violet</span>
             <span class="legend-item"><i class="legend-swatch high-need-swatch"></i> Both high relative to scales · highest combined burden</span>
+            <span class="legend-item"><i class="legend-swatch diabetes-hpsa-swatch"></i> Diabetes + HPSA · orange</span>
+            <span class="legend-item"><i class="legend-swatch svi-hpsa-swatch"></i> SVI + HPSA · green</span>
+            <span class="legend-item"><i class="legend-swatch all-layers-swatch"></i> Diabetes + SVI + HPSA · brown</span>
             <span class="legend-item"><i class="legend-dot hrsa-dot"></i> HRSA center</span>
             <span class="legend-item"><i class="legend-dot eye-dot"></i> Eye-care location</span>
-            <span class="legend-item"><i class="legend-swatch shortage-swatch"></i> Primary-care HPSA score: 1 → 25</span>
-            <span class="legend-item"><i class="legend-swatch muap-swatch"></i> MUA/P only</span>
-            <span class="legend-item"><i class="legend-swatch shortage-both-swatch"></i> HPSA + MUA/P · violet outline</span>
+            <span class="legend-item"><i class="legend-swatch shortage-swatch"></i> Primary-care HPSA score: low 1 → high 25</span>
             <span class="legend-item"><i class="legend-swatch shortage-score-missing-swatch"></i> HPSA score unavailable</span>
           </div>
           <div class="attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors · Tracts: <a href="https://tigerweb.geo.census.gov/" target="_blank" rel="noreferrer">U.S. Census Bureau TIGERweb</a></div>

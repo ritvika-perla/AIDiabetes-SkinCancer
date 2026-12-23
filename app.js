@@ -24,12 +24,17 @@ const SVI_COLOR_LOW = "#eff6ff";
 const SVI_COLOR_HIGH = "#1d4ed8";
 const OVERLAP_COLOR_LOW = "#ddd6fe";
 const OVERLAP_COLOR_HIGH = "#3b0764";
+const DIABETES_HPSA_COLOR_LOW = "#fff7ed";
+const DIABETES_HPSA_COLOR_HIGH = "#c2410c";
+const SVI_HPSA_COLOR_LOW = "#f0fdf4";
+const SVI_HPSA_COLOR_HIGH = "#15803d";
+const ALL_LAYERS_COLOR_LOW = "#fffbeb";
+const ALL_LAYERS_COLOR_HIGH = "#713f12";
 const HPSA_SCORE_MIN = 1;
 const HPSA_SCORE_MAX = 25;
 const HPSA_SCORE_COLOR_LOW = "#fff4bf";
 const HPSA_SCORE_COLOR_HIGH = "#854d0e";
 const HPSA_SCORE_MISSING_COLOR = "#d6d3cd";
-const MUAP_COLOR = "#593a9f";
 const layerKeys = ["diabetes", "svi", "hrsa", "eye", "shortage"];
 const checked = Object.fromEntries(layerKeys.map((key) => [key, document.getElementById(`toggle-${key}`).checked]));
 const dataByTract = { diabetes: new Map(), svi: new Map() };
@@ -47,6 +52,7 @@ let sviCountyRecords = null;
 let shortageDataPromise = null;
 let shortageCountyRecords = new Map();
 let shortageTractRecords = new Map();
+let shortageStateRecords = new Map();
 let eyeCareLocationsPromise = null;
 let openPopupCount = 0;
 let popupRefreshPending = false;
@@ -106,6 +112,13 @@ const sviStatePolygons = L.geoJSON(null, {
     layer.on("click", () => showAreaSummaryPopup("state", feature, layer));
   }
 });
+const shortageStatePolygons = L.geoJSON(null, {
+  style: (feature) => shortageStateStyle(feature),
+  onEachFeature: (feature, layer) => {
+    bindAreaNameTooltip(feature, layer, "state");
+    layer.on("click", () => showAreaSummaryPopup("state", feature, layer));
+  }
+});
 const sviCountyPolygons = L.geoJSON(null, {
   style: (feature) => sviSummaryColorStyle("county", feature),
   onEachFeature: (feature, layer) => {
@@ -126,9 +139,9 @@ const shortagePolygons = L.geoJSON(null, {
   onEachFeature: (feature, layer) => {
     if (map.getZoom() < TRACT_MIN_ZOOM) {
       bindAreaNameTooltip(feature, layer, "county");
-      layer.on("click", () => showShortageCountyPopup(feature, layer));
+      layer.on("click", () => showAreaSummaryPopup("county", feature, layer));
     } else {
-      layer.bindPopup(shortageTractPopup(feature.properties || ""));
+      layer.on("click", () => showTractPopup(feature, layer));
     }
   }
 });
@@ -160,10 +173,12 @@ for (const key of layerKeys) {
     syncLayers();
     refreshVisibleData();
   });
-  document.getElementById(`upload-${key}`).addEventListener("change", (event) => handleUpload(key, event));
+  const upload = document.getElementById(`upload-${key}`);
+  if (upload) upload.addEventListener("change", (event) => handleUpload(key, event));
 }
-for (const key of ["diabetes", "svi", "shortage"]) {
-  document.getElementById(`field-${key}`).addEventListener("change", () => {
+for (const key of ["shortage"]) {
+  const field = document.getElementById(`field-${key}`);
+  if (field) field.addEventListener("change", () => {
     if (key === "diabetes") updateDiabetesScale();
     redrawTracts();
     redrawCustomPolygons(key);
@@ -436,6 +451,12 @@ function syncLayers() {
     if (shouldShow && !map.hasLayer(layer)) map.addLayer(layer);
     if (!shouldShow && map.hasLayer(layer)) map.removeLayer(layer);
   }
+  const showStandaloneStateHpsa = checked.shortage
+    && overviewLevel === "state"
+    && !checked.diabetes
+    && !checked.svi;
+  if (showStandaloneStateHpsa && !map.hasLayer(shortageStatePolygons)) map.addLayer(shortageStatePolygons);
+  if (!showStandaloneStateHpsa && map.hasLayer(shortageStatePolygons)) map.removeLayer(shortageStatePolygons);
   updateOverviewAreaLabels(overviewLevel);
   if (atTractZoom) updateAreaLabels(tractLines, "tract", checked.diabetes || checked.svi);
   if (atTractZoom && (checked.diabetes || checked.svi || checked.shortage)) {
@@ -476,7 +497,9 @@ function refreshVisibleData() {
     ? ({ state: "State-level overview", county: "County-level summary", tract: "Census tract detail" })[overviewLevel]
     : checked.svi
       ? ({ state: "Average county SVI by state", county: "County-level SVI", tract: "Census tract SVI" })[overviewLevel]
-      : "Census tract detail";
+      : checked.shortage
+        ? ({ state: "State-level primary-care HPSA", county: "County-level primary-care HPSA", tract: "Census tract primary-care HPSA" })[overviewLevel]
+        : "Census tract detail";
   if (zoom < TRACT_MIN_ZOOM) {
     visibleTracts = null;
     tractLines.clearLayers();
@@ -486,6 +509,7 @@ function refreshVisibleData() {
     eyePoints.clearLayers();
     setLayerStatus("eye", checked.eye ? `Eye-care locations load at zoom ${TRACT_MIN_ZOOM}+` : "CMS Doctors & Clinicians workbook");
     shortagePolygons.clearLayers();
+    if (overviewLevel !== "state") shortageStatePolygons.clearLayers();
     if (overviewLevel !== "state") sviStatePolygons.clearLayers();
     if (overviewLevel !== "county") sviCountyPolygons.clearLayers();
     if (checked.svi) {
@@ -509,12 +533,18 @@ function refreshVisibleData() {
       });
       if (!checked.svi) setLayerStatus("svi", "CDC/ATSDR · 2022 SVI");
       setLayerStatus("hrsa", checked.hrsa ? `Zoom to level ${TRACT_MIN_ZOOM}+ · HRSA service` : "HRSA GIS · live service");
-      setLayerStatus("shortage", checked.shortage ? `Zoom to level ${COUNTY_MIN_ZOOM}+ · HRSA HPSA + MUAP` : "HRSA HPSA + MUAP");
+      setLayerStatus("shortage", checked.shortage ? `Zoom to level ${COUNTY_MIN_ZOOM}+ · primary-care HPSA` : "HRSA primary-care HPSA");
       if (checked.shortage && overviewLevel === "county") {
         loadShortageOverview(bounds, requestId, controller.signal).catch((error) => {
           if (error.name === "AbortError" || requestId !== refreshSequence) return;
           setLayerStatus("shortage", "HRSA workbook unavailable", true);
           showMapMessage(`${escapeHTML(error.message)} Check your connection or try a closer map view.`);
+        });
+      } else if (checked.shortage) {
+        loadShortageStateOverview(bounds, requestId, controller.signal).catch((error) => {
+          if (error.name === "AbortError" || requestId !== refreshSequence) return;
+          setLayerStatus("shortage", "HRSA workbook unavailable", true);
+          showMapMessage(`${escapeHTML(error.message)} Check your connection or try again.`);
         });
       }
       return;
@@ -531,12 +561,18 @@ function refreshVisibleData() {
     setLayerStatus("diabetes", "Supplied state, county & tract data · vintage not stated");
     if (!checked.svi) setLayerStatus("svi", "CDC/ATSDR · 2022 SVI");
     setLayerStatus("hrsa", checked.hrsa ? "Zoom to level 7+ · HRSA service" : "HRSA GIS · live service");
-    setLayerStatus("shortage", checked.shortage ? `Zoom to level ${COUNTY_MIN_ZOOM}+ · HRSA HPSA + MUAP` : "HRSA HPSA + MUAP");
+    setLayerStatus("shortage", checked.shortage ? `Zoom to level ${COUNTY_MIN_ZOOM}+ · primary-care HPSA` : "HRSA primary-care HPSA");
     if (checked.shortage && overviewLevel === "county") {
       loadShortageOverview(bounds, requestId, controller.signal).catch((error) => {
         if (error.name === "AbortError" || requestId !== refreshSequence) return;
         setLayerStatus("shortage", "HRSA workbook unavailable", true);
         showMapMessage(`${escapeHTML(error.message)} Check your connection or try a closer map view.`);
+      });
+    } else if (checked.shortage) {
+      loadShortageStateOverview(bounds, requestId, controller.signal).catch((error) => {
+        if (error.name === "AbortError" || requestId !== refreshSequence) return;
+        setLayerStatus("shortage", "HRSA workbook unavailable", true);
+        showMapMessage(`${escapeHTML(error.message)} Check your connection or try again.`);
       });
     }
     return;
@@ -673,6 +709,7 @@ async function loadDiabetesOverview(level, bounds, requestId, signal) {
   target.clearLayers();
   target.addData(collection);
   updateOverviewAreaLabels(level);
+  refreshOverviewStyles(level);
   const areaName = level === "state" ? "states and D.C." : "counties";
   setLayerStatus("diabetes", `Supplied ${level} summaries · ${tractFormatter.format(features.length)} ${areaName} in view`);
   const nextLevel = level === "state" ? `zoom to ${COUNTY_MIN_ZOOM} for counties` : `zoom to ${TRACT_MIN_ZOOM}+ for tracts`;
@@ -761,7 +798,7 @@ async function loadSviOverview(level, bounds, requestId, signal) {
     sviStatePolygons.clearLayers();
     sviStatePolygons.addData({ type: "FeatureCollection", features });
     updateOverviewAreaLabels("state");
-    refreshDiabetesSummaryColors("state");
+    refreshOverviewStyles("state");
     setLayerStatus("svi", `CDC/ATSDR SVI 2022 · mean of ${tractFormatter.format(counties.size)} county scores`);
     if (!checked.diabetes) setMapStatus("Showing mean county SVI by state", "");
     return;
@@ -786,7 +823,7 @@ async function loadSviOverview(level, bounds, requestId, signal) {
   sviCountyPolygons.clearLayers();
   sviCountyPolygons.addData({ type: "FeatureCollection", features });
   updateOverviewAreaLabels("county");
-  refreshDiabetesSummaryColors("county");
+  refreshOverviewStyles("county");
   setLayerStatus("svi", `CDC/ATSDR SVI 2022 · ${tractFormatter.format(features.length)} counties in view`);
   if (!checked.diabetes) setMapStatus("Showing county SVI · zoom to level 7+ for tracts", "");
 }
@@ -1037,7 +1074,7 @@ async function loadShortage(bounds, signal) {
   setLayerStatus("shortage", "Loading HRSA tract designations…");
   await loadShortageData();
   if (signal.aborted) return;
-  setLayerStatus("shortage", `HRSA workbook · ${tractFormatter.format(shortageTractRecords.size)} tract records · HPSA + MUAP`);
+  setLayerStatus("shortage", `HRSA workbook · ${tractFormatter.format(shortageTractRecords.size)} tract records · primary-care HPSA`);
 }
 
 async function loadShortageOverview(bounds, requestId, signal) {
@@ -1061,11 +1098,49 @@ async function loadShortageOverview(bounds, requestId, signal) {
   if (data.exceededTransferLimit || data.transferLimitExceeded || !Array.isArray(data.features)) {
     throw new Error("Census TIGERweb returned an unexpected county boundary response.");
   }
+  const features = data.features.filter((feature) => {
+    const record = shortageCountyRecords.get(summaryAreaKey("county", feature.properties || {}));
+    return record && hasPrimaryCareHpsa("county", record);
+  });
   shortagePolygons.clearLayers();
-  shortagePolygons.addData({ type: "FeatureCollection", features: data.features });
+  shortagePolygons.addData({ type: "FeatureCollection", features });
   updateAreaLabels(shortagePolygons, "county", true);
-  const covered = data.features.filter((feature) => shortageCountyRecords.has(summaryAreaKey("county", feature.properties || {}))).length;
-  setLayerStatus("shortage", `HRSA workbook · ${tractFormatter.format(covered)} county summaries · HPSA + MUAP`);
+  const covered = features.length;
+  refreshOverviewStyles("county");
+  setLayerStatus("shortage", `HRSA workbook · ${tractFormatter.format(covered)} county summaries · primary-care HPSA`);
+}
+
+async function loadShortageStateOverview(bounds, requestId, signal) {
+  await loadShortageData();
+  if (signal.aborted || requestId !== refreshSequence) return;
+  const params = {
+    where: "1=1",
+    geometry: `${bounds.west},${bounds.south},${bounds.east},${bounds.north}`,
+    geometryType: "esriGeometryEnvelope",
+    inSR: "4326",
+    spatialRel: "esriSpatialRelIntersects",
+    outFields: "GEOID,STUSAB,NAME",
+    returnGeometry: "true",
+    outSR: "4326",
+    maxAllowableOffset: "0.01",
+    f: "geojson",
+    resultRecordCount: "5000"
+  };
+  const data = await fetchJson(`${SOURCES.censusAreas}/0/query?${new URLSearchParams(params)}`, signal);
+  if (signal.aborted || requestId !== refreshSequence) return;
+  if (data.exceededTransferLimit || data.transferLimitExceeded || !Array.isArray(data.features)) {
+    throw new Error("Census TIGERweb returned an unexpected state boundary response.");
+  }
+  shortageStatePolygons.clearLayers();
+  shortageStatePolygons.addData({ type: "FeatureCollection", features: data.features });
+  updateAreaLabels(shortageStatePolygons, "state", true);
+  refreshOverviewStyles("state");
+  const designatedStates = data.features.filter((feature) => {
+    const record = shortageStateRecords.get(summaryAreaKey("state", feature.properties || {}));
+    return record && hasPrimaryCareHpsa("state", record);
+  }).length;
+  setLayerStatus("shortage", `HRSA workbook · ${tractFormatter.format(designatedStates)} states · highest county HPSA score`);
+  setMapStatus("Showing state-level primary-care HPSA · zoom to 5 for counties", "");
 }
 
 async function loadShortageData() {
@@ -1082,6 +1157,7 @@ async function loadShortageData() {
     ]).then(([countyText, tractText]) => {
       shortageCountyRecords = parseShortageCsv(countyText, "county");
       shortageTractRecords = parseShortageCsv(tractText, "tract");
+      shortageStateRecords = aggregateShortageByState(shortageCountyRecords);
     }).catch((error) => {
       shortageDataPromise = null;
       throw error;
@@ -1115,7 +1191,7 @@ function redrawShortageTracts() {
   if (!checked.shortage || !visibleTracts || !visibleTracts.features) return;
   const features = visibleTracts.features.filter((feature) => {
     const record = shortageTractRecords.get(normalizeGeoid(feature.properties && feature.properties.GEOID));
-    return record && (isDesignated(record.Primary_Care_HPSA) || isDesignated(record.MUAP));
+    return record && isDesignated(record.Primary_Care_HPSA);
   });
   shortagePolygons.addData({ type: "FeatureCollection", features });
 }
@@ -1127,62 +1203,107 @@ function isDesignated(value) {
 function shortageAreaStyle(feature) {
   const properties = feature.properties || {};
   const geoid = String(properties.GEOID || "").replace(/\D/g, "");
-  const record = geoid.length === 5 ? shortageCountyRecords.get(geoid) : shortageTractRecords.get(normalizeGeoid(geoid));
+  const level = geoid.length === 5 ? "county" : "tract";
+  const record = level === "county" ? shortageCountyRecords.get(geoid) : shortageTractRecords.get(normalizeGeoid(geoid));
   if (!record) return { fillOpacity: 0, weight: 0 };
-  const primaryCare = geoid.length === 5
+  if (!hasPrimaryCareHpsa(level, record)) return { fillOpacity: 0, weight: 0 };
+  const score = primaryCareHpsaScore(level, record);
+  const composite = checked.shortage ? primaryCareCompositeColor(level, properties, record) : null;
+  return {
+    color: "#fff",
+    weight: level === "county" ? 0.65 : 0,
+    fillColor: composite || (score === null ? HPSA_SCORE_MISSING_COLOR : shortageScoreColor(score)),
+    fillOpacity: composite ? 0 : 0.72
+  };
+}
+
+function shortageStateStyle(feature) {
+  const key = summaryAreaKey("state", feature.properties || {});
+  const record = shortageStateRecords.get(key);
+  const outline = { color: "#34473f", weight: 1.2, opacity: 0.88 };
+  if (!record || !hasPrimaryCareHpsa("state", record)) {
+    return { ...outline, fillColor: "#fff", fillOpacity: 0 };
+  }
+  const score = primaryCareHpsaScore("state", record);
+  return {
+    ...outline,
+    fillColor: score === null ? HPSA_SCORE_MISSING_COLOR : shortageScoreColor(score),
+    fillOpacity: 0.72
+  };
+}
+
+function hasPrimaryCareHpsa(level, record) {
+  return level === "county" || level === "state"
     ? (numericValue(record.Primary_Care_HPSA_Area_Designations) || 0) > 0
     : isDesignated(record.Primary_Care_HPSA);
-  const underserved = geoid.length === 5
-    ? (numericValue(record.MUAP_Designations) || 0) > 0
-    : isDesignated(record.MUAP);
-  if (!primaryCare && !underserved) return { fillOpacity: 0, weight: 0 };
-  const score = numericValue(geoid.length === 5 ? record.Primary_Care_Max_HPSA_Score : record.Primary_Care_HPSA_Score);
-  const fillColor = primaryCare
-    ? score === null ? HPSA_SCORE_MISSING_COLOR : shortageScoreColor(score)
-    : MUAP_COLOR;
-  const bothDesignations = primaryCare && underserved;
-  return {
-    color: bothDesignations ? MUAP_COLOR : "#fff",
-    weight: bothDesignations ? (geoid.length === 5 ? 1.35 : 1.1) : geoid.length === 5 ? 0.55 : 0,
-    fillColor,
-    fillOpacity: 0.68
-  };
+}
+
+function primaryCareHpsaScore(level, record) {
+  return numericValue(level === "county" || level === "state"
+    ? record.Primary_Care_Max_HPSA_Score
+    : record.Primary_Care_HPSA_Score);
+}
+
+function aggregateShortageByState(counties) {
+  const states = new Map();
+  for (const record of counties.values()) {
+    const abbreviation = String(record.State || "").trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(abbreviation)) continue;
+    if (!states.has(abbreviation)) {
+      states.set(abbreviation, { Primary_Care_HPSA_Area_Designations: 0, Designated_Counties: 0, Primary_Care_Max_HPSA_Score: null });
+    }
+    const state = states.get(abbreviation);
+    const designations = numericValue(record.Primary_Care_HPSA_Area_Designations) || 0;
+    state.Primary_Care_HPSA_Area_Designations += designations;
+    if (designations > 0) {
+      state.Designated_Counties++;
+      const score = numericValue(record.Primary_Care_Max_HPSA_Score);
+      if (score !== null && (state.Primary_Care_Max_HPSA_Score === null || score > state.Primary_Care_Max_HPSA_Score)) {
+        state.Primary_Care_Max_HPSA_Score = score;
+      }
+    }
+  }
+  return states;
+}
+
+function primaryCareCompositeColor(level, properties, hpsaRecord) {
+  const key = summaryAreaKey(level, properties);
+  const diabetes = level === "tract"
+    ? lookupTractValue("diabetes", key)
+    : diabetesSummaryRows[level].get(key);
+  const svi = level === "tract"
+    ? lookupTractValue("svi", key)
+    : sviSummaryRows[level].get(key);
+  const diabetesValue = level === "tract" ? diabetes && diabetes.value : diabetes && diabetes.prevalence;
+  const diabetesIntensity = diabetesValue === null || diabetesValue === undefined
+    ? null
+    : Math.max(0, Math.min(1, diabetesValue / diabetesMaximums[level]));
+  const sviIntensity = svi ? Math.max(0, Math.min(1, svi.value)) : null;
+  const hpsaScore = primaryCareHpsaScore(level, hpsaRecord);
+  if (hpsaScore === null) return null;
+  const hpsaIntensity = Math.max(0, Math.min(1, hpsaScore / HPSA_SCORE_MAX));
+
+  if (checked.diabetes && checked.svi && diabetesIntensity !== null && sviIntensity !== null) {
+    return compositeHealthColor([diabetesIntensity, sviIntensity, hpsaIntensity], ALL_LAYERS_COLOR_LOW, ALL_LAYERS_COLOR_HIGH);
+  }
+  if (checked.diabetes && diabetesIntensity !== null) {
+    return compositeHealthColor([diabetesIntensity, hpsaIntensity], DIABETES_HPSA_COLOR_LOW, DIABETES_HPSA_COLOR_HIGH);
+  }
+  if (checked.svi && sviIntensity !== null) {
+    return compositeHealthColor([sviIntensity, hpsaIntensity], SVI_HPSA_COLOR_LOW, SVI_HPSA_COLOR_HIGH);
+  }
+  return null;
+}
+
+function compositeHealthColor(intensities, low, high) {
+  const scaled = intensities.map((intensity) => Math.pow(intensity, 0.78));
+  const combined = Math.pow(scaled.reduce((product, intensity) => product * intensity, 1), 1 / scaled.length);
+  return scaleHealthColor(combined, 1, low, high);
 }
 
 function shortageScoreColor(score) {
   const intensity = (score - HPSA_SCORE_MIN) / (HPSA_SCORE_MAX - HPSA_SCORE_MIN);
   return scaleColor(intensity, 1, HPSA_SCORE_COLOR_LOW, HPSA_SCORE_COLOR_HIGH);
-}
-
-function shortageTractPopup(properties) {
-  const geoid = normalizeGeoid(properties.GEOID);
-  const record = shortageTractRecords.get(geoid);
-  if (!record) return pointPopup(properties, "HRSA shortage designation");
-  const lines = [
-    `<div class="popup-title">${escapeHTML(properties.NAME || "Census tract")}</div>`,
-    `<div><span class="popup-label">Tract GEOID:</span> ${escapeHTML(geoid)}</div>`,
-    `<div><span class="popup-label">Primary-care HPSA:</span> ${isDesignated(record.Primary_Care_HPSA) ? "Designated" : "Not flagged in workbook"}</div>`,
-    `<div><span class="popup-label">Primary-care HPSA score:</span> ${escapeHTML(record.Primary_Care_HPSA_Score || "Not reported")}</div>`,
-    `<div><span class="popup-label">Medically underserved area/population (MUA/P):</span> ${isDesignated(record.MUAP) ? "Designated" : "Not flagged in workbook"}</div>`,
-    `<div><span class="popup-label">MUA/P IMU score:</span> ${escapeHTML(record.MUAP_IMU_Score || "Not reported")}</div>`
-  ];
-  return lines.join("");
-}
-
-function showShortageCountyPopup(feature, layer) {
-  const properties = feature.properties || {};
-  const record = shortageCountyRecords.get(summaryAreaKey("county", properties));
-  if (!record) return;
-  const title = properties.NAME || `${record.County}, ${record.State}`;
-  const lines = [
-    `<div class="popup-title">${escapeHTML(title)}</div>`,
-    `<div><span class="popup-label">Primary-care HPSA designations:</span> ${escapeHTML(record.Primary_Care_HPSA_Area_Designations || "0")}</div>`,
-    `<div><span class="popup-label">Maximum primary-care HPSA score:</span> ${escapeHTML(record.Primary_Care_Max_HPSA_Score || "Not reported")}</div>`,
-    `<div><span class="popup-label">MUA/P designations:</span> ${escapeHTML(record.MUAP_Designations || "0")}</div>`,
-    `<div><span class="popup-label">Lowest MUA/P IMU score:</span> ${escapeHTML(record.MUAP_Lowest_IMU_Score || "Not reported")}</div>`,
-    `<div class="popup-note">Source: attached HRSA shortage workbook. Verify current designation status with HRSA.</div>`
-  ];
-  layer.bindPopup(lines.join("")).openPopup();
 }
 
 function arcgisBboxParams(bounds, fields, returnGeometry) {
@@ -1241,6 +1362,11 @@ function tractColorStyle(key, feature) {
   if (key === "svi" && checked.diabetes && lookupTractValue("diabetes", geoid)) {
     return { fillOpacity: 0, weight: 0 };
   }
+  const hpsa = checked.shortage && shortageTractRecords.get(geoid);
+  if (hpsa && hasPrimaryCareHpsa("tract", hpsa)) {
+    const composite = primaryCareCompositeColor("tract", feature.properties || {}, hpsa);
+    if (composite) return { color: composite, weight: 0, fillColor: composite, fillOpacity: 0.82 };
+  }
   if (key === "diabetes" && checked.svi) {
     const svi = lookupTractValue("svi", geoid);
     if (svi) {
@@ -1257,11 +1383,18 @@ function tractColorStyle(key, feature) {
 function summaryColorStyle(level, feature) {
   const key = summaryAreaKey(level, feature.properties || {});
   const record = diabetesSummaryRows[level].get(key);
-  if (!record) return { fillOpacity: 0, weight: 0 };
+  const hpsa = level === "state"
+    ? shortageStateRecords.get(key)
+    : shortageCountyRecords.get(key);
+  if (!record) return summaryHpsaStyle(level, feature, hpsa) || { fillOpacity: 0, weight: 0 };
   if (record.prevalence === null) {
+    const shortageStyle = summaryHpsaStyle(level, feature, hpsa);
+    if (shortageStyle) return shortageStyle;
     return { color: "#34473f", weight: level === "state" ? 1.2 : 1.05, opacity: 0.88, fillColor: missingDiabetesPattern, fillOpacity: 1 };
   }
   const svi = sviSummaryRows[level].get(key);
+  const shortageStyle = summaryHpsaStyle(level, feature, hpsa);
+  if (shortageStyle) return shortageStyle;
   const hasOverlap = checked.svi && svi;
   const color = hasOverlap
     ? combinedHealthColor(record.prevalence, diabetesMaximums[level], svi.value)
@@ -1272,6 +1405,11 @@ function summaryColorStyle(level, feature) {
 function sviSummaryColorStyle(level, feature) {
   const key = summaryAreaKey(level, feature.properties || {});
   const record = sviSummaryRows[level].get(key);
+  const hpsa = level === "state"
+    ? shortageStateRecords.get(key)
+    : shortageCountyRecords.get(key);
+  const shortageStyle = summaryHpsaStyle(level, feature, hpsa);
+  if (shortageStyle) return shortageStyle;
   if (!record) return { fillOpacity: 0, weight: 0 };
   const diabetes = diabetesSummaryRows[level].get(key);
   if (checked.diabetes && diabetes && diabetes.prevalence !== null) {
@@ -1281,11 +1419,25 @@ function sviSummaryColorStyle(level, feature) {
   return { color: "#34473f", weight: level === "state" ? 1.2 : 1.05, opacity: 0.88, fillColor: color, fillOpacity: 0.56 };
 }
 
-function refreshDiabetesSummaryColors(level) {
-  const layer = level === "state" ? diabetesStatePolygons : diabetesCountyPolygons;
-  layer.eachLayer((featureLayer) => {
-    featureLayer.setStyle(summaryColorStyle(level, featureLayer.feature));
-  });
+function summaryHpsaStyle(level, feature, record) {
+  if (!checked.shortage || !record || !hasPrimaryCareHpsa(level, record)) return null;
+  const color = primaryCareCompositeColor(level, feature.properties || {}, record);
+  const score = primaryCareHpsaScore(level, record);
+  return {
+    color: "#34473f",
+    weight: level === "state" ? 1.2 : 1.05,
+    opacity: 0.88,
+    fillColor: color || (score === null ? HPSA_SCORE_MISSING_COLOR : shortageScoreColor(score)),
+    fillOpacity: 0.8
+  };
+}
+
+function refreshOverviewStyles(level) {
+  const diabetesLayer = level === "state" ? diabetesStatePolygons : diabetesCountyPolygons;
+  const sviLayer = level === "state" ? sviStatePolygons : sviCountyPolygons;
+  diabetesLayer.eachLayer((featureLayer) => featureLayer.setStyle(summaryColorStyle(level, featureLayer.feature)));
+  sviLayer.eachLayer((featureLayer) => featureLayer.setStyle(sviSummaryColorStyle(level, featureLayer.feature)));
+  if (level === "county") shortagePolygons.setStyle(shortageAreaStyle);
 }
 
 function combinedHealthColor(diabetesValue, diabetesMax, sviValue) {
@@ -1347,6 +1499,25 @@ function showAreaSummaryPopup(level, feature, layer) {
       }
     } else {
       lines.push(`<div>SVI summary is not available for this area.</div>`);
+    }
+  }
+  if (checked.shortage) {
+    const hpsa = level === "state" ? shortageStateRecords.get(key) : shortageCountyRecords.get(key);
+    lines.push(`<div class="popup-section-title">Primary-care HPSA</div>`);
+    if (!hpsa) {
+      lines.push(`<div>HPSA data is still loading, unavailable, or not reported for this area.</div>`);
+    } else {
+      const designations = numericValue(hpsa.Primary_Care_HPSA_Area_Designations) || 0;
+      const score = primaryCareHpsaScore(level, hpsa);
+      if (level === "state") {
+        lines.push(`<div><span class="popup-label">Counties with primary-care HPSA designations:</span> ${tractFormatter.format(hpsa.Designated_Counties || 0)}</div>`);
+        lines.push(`<div><span class="popup-label">Primary-care HPSA designations:</span> ${tractFormatter.format(designations)}</div>`);
+        lines.push(`<div><span class="popup-label">Highest county HPSA score:</span> ${score === null ? "Not reported" : score}</div>`);
+        lines.push(`<div class="popup-note">Aggregated from county records in the supplied HRSA workbook snapshot.</div>`);
+      } else {
+        lines.push(`<div><span class="popup-label">Primary-care HPSA designations:</span> ${tractFormatter.format(designations)}</div>`);
+        lines.push(`<div><span class="popup-label">Maximum primary-care HPSA score:</span> ${score === null ? "Not reported" : score}</div>`);
+      }
     }
   }
   layer.bindPopup(lines.join("")).openPopup();
@@ -1417,13 +1588,16 @@ function showTractPopup(feature, layer) {
       lines.push(`<div><span class="popup-label">Overall SVI percentile:</span> ${sviTractsLoaded ? "Not reported for this tract" : "Data is still loading or unavailable"}</div>`);
     }
   }
-  const shortage = shortageTractRecords.get(geoid);
-  if (shortage) {
-    if (isDesignated(shortage.Primary_Care_HPSA)) {
-      lines.push(`<div><span class="popup-label">Primary-care HPSA:</span> Designated · score ${escapeHTML(shortage.Primary_Care_HPSA_Score || "not reported")}</div>`);
-    }
-    if (isDesignated(shortage.MUAP)) {
-      lines.push(`<div><span class="popup-label">MUA/P:</span> Designated · IMU score ${escapeHTML(shortage.MUAP_IMU_Score || "not reported")}</div>`);
+  if (checked.shortage) {
+    const shortage = shortageTractRecords.get(geoid);
+    lines.push(`<div class="popup-section-title">Primary-care HPSA</div>`);
+    if (!shortage) {
+      lines.push(`<div>HPSA data is still loading, unavailable, or not reported for this tract.</div>`);
+    } else if (isDesignated(shortage.Primary_Care_HPSA)) {
+      lines.push(`<div><span class="popup-label">Primary-care HPSA:</span> Designated</div>`);
+      lines.push(`<div><span class="popup-label">Primary-care HPSA score:</span> ${escapeHTML(shortage.Primary_Care_HPSA_Score || "Not reported")}</div>`);
+    } else {
+      lines.push(`<div>Not flagged for primary-care HPSA in the supplied workbook.</div>`);
     }
   }
   const info = [props.STATE, props.GEOID].filter(Boolean).join(" · ");
@@ -1524,7 +1698,7 @@ async function handleUpload(key, event) {
     if (uploaded.kind === "tract" && key === "diabetes") {
       updateDiabetesScale();
       const field = document.getElementById("field-diabetes");
-      const selectionNote = field.value ? "" : " · select the prevalence field";
+      const selectionNote = field && field.value ? "" : " · select the prevalence field";
       status.textContent = `${file.name} · ${uploaded.count} tracts${selectionNote} · local only`;
       setLayerStatus(key, `${uploaded.count} uploaded tracts · matched GEOIDs override CDC`);
     }
@@ -1708,7 +1882,8 @@ function updateDiabetesScale() {
   let countyMaximum = 0;
   let tractMaximum = 0;
   const imported = custom.diabetes;
-  const selectedField = document.getElementById("field-diabetes").value;
+  const diabetesField = document.getElementById("field-diabetes");
+  const selectedField = diabetesField ? diabetesField.value : "";
   for (const [geoid, sourceRecord] of dataByTract.diabetes) {
     const uploadedRecord = imported && imported.kind === "tract" && selectedField ? imported.tracts.get(geoid) : null;
     const value = uploadedRecord ? numericValue(uploadedRecord[selectedField]) : sourceRecord.value;
