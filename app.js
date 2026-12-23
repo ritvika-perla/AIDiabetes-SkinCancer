@@ -50,6 +50,8 @@ let refreshSequence = 0;
 let diabetesCsvPromise = null;
 
 const map = L.map("map", { zoomControl: true, minZoom: 3, preferCanvas: true }).setView([38.4, -97.3], 4);
+const CARE_LOCATION_PANE = "careLocations";
+map.createPane(CARE_LOCATION_PANE).style.zIndex = "625";
 const missingDiabetesPattern = createMissingDataPattern();
 const hrsaMarkerIcon = L.divIcon({
   className: "hrsa-marker-icon",
@@ -101,11 +103,11 @@ const sviCountyPolygons = L.geoJSON(null, {
   }
 });
 const hrsaPoints = L.geoJSON(null, {
-  pointToLayer: (_feature, latlng) => L.marker(latlng, { icon: hrsaMarkerIcon }),
+  pointToLayer: (_feature, latlng) => L.marker(latlng, { icon: hrsaMarkerIcon, pane: CARE_LOCATION_PANE }),
   onEachFeature: (feature, layer) => bindPointPopup(feature, layer, "HRSA health center")
 });
 const eyePoints = L.geoJSON(null, {
-  pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: "#198754", fillOpacity: 0.95 }),
+  pointToLayer: (_feature, latlng) => L.circleMarker(latlng, { pane: CARE_LOCATION_PANE, radius: 4, color: "#fff", weight: 1, fillColor: "#198754", fillOpacity: 0.95 }),
   onEachFeature: (feature, layer) => bindPointPopup(feature, layer, "Eye-care location")
 });
 const shortagePolygons = L.geoJSON(null, {
@@ -1433,8 +1435,8 @@ function redrawCustomPolygons(key) {
   if (imported.kind === "points") {
     const layer = L.geoJSON(imported.features, {
       pointToLayer: (_feature, latlng) => key === "hrsa"
-        ? L.marker(latlng, { icon: hrsaMarkerIcon })
-        : L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: "#198754", fillOpacity: 0.95 }),
+        ? L.marker(latlng, { icon: hrsaMarkerIcon, pane: CARE_LOCATION_PANE })
+        : L.circleMarker(latlng, { pane: CARE_LOCATION_PANE, radius: 4, color: "#fff", weight: 1, fillColor: "#198754", fillOpacity: 0.95 }),
       onEachFeature: (feature, child) => bindPointPopup(feature, child, key === "eye" ? "Eye-care location" : "Uploaded HRSA location")
     });
     group.addLayer(layer);
